@@ -16,7 +16,7 @@ use crate::{
 use core::str::FromStr;
 
 use icu_calendar::{
-    AnyCalendar, AnyCalendarKind, Date, Iso, Ref,
+    AnyCalendar, AnyCalendarKind, Date, Iso,
     options::DateDurationUnit as IcuUnit,
     options::{
         DateAddOptions, DateDifferenceOptions, DateFromFieldsOptions, MissingFieldsStrategy,
@@ -41,11 +41,8 @@ pub(crate) use types::month_to_month_code;
 pub use types::{MonthCode, ResolvedIsoFields};
 
 /// The core `Calendar` type for `temporal`
-///
-/// A `Calendar` in `temporal` can be any calendar that is currently
-/// supported by [`icu_calendar`].
 #[derive(Debug, Clone)]
-pub struct Calendar(Ref<'static, AnyCalendar>);
+pub struct Calendar(AnyCalendar);
 
 impl Default for Calendar {
     fn default() -> Self {
@@ -63,43 +60,41 @@ impl Eq for Calendar {}
 
 impl Calendar {
     /// The Buddhist calendar
-    pub const BUDDHIST: Self = Self(Ref(&AnyCalendar::new(AnyCalendarKind::Buddhist)));
+    pub const BUDDHIST: Self = Self(AnyCalendar::new(AnyCalendarKind::Buddhist));
     /// The Chinese calendar
-    pub const CHINESE: Self = Self(Ref(&AnyCalendar::new(AnyCalendarKind::Chinese)));
+    pub const CHINESE: Self = Self(AnyCalendar::new(AnyCalendarKind::Chinese));
     /// The Coptic calendar
-    pub const COPTIC: Self = Self(Ref(&AnyCalendar::new(AnyCalendarKind::Coptic)));
+    pub const COPTIC: Self = Self(AnyCalendar::new(AnyCalendarKind::Coptic));
     /// The Dangi calendar
-    pub const DANGI: Self = Self(Ref(&AnyCalendar::new(AnyCalendarKind::Dangi)));
+    pub const DANGI: Self = Self(AnyCalendar::new(AnyCalendarKind::Dangi));
     /// The Ethiopian calendar
-    pub const ETHIOPIAN: Self = Self(Ref(&AnyCalendar::new(AnyCalendarKind::Ethiopian)));
+    pub const ETHIOPIAN: Self = Self(AnyCalendar::new(AnyCalendarKind::Ethiopian));
     /// The Ethiopian Amete Alem calendar
     pub const ETHIOPIAN_AMETE_ALEM: Self =
-        Self(Ref(&AnyCalendar::new(AnyCalendarKind::EthiopianAmeteAlem)));
+        Self(AnyCalendar::new(AnyCalendarKind::EthiopianAmeteAlem));
     /// The Gregorian calendar
-    pub const GREGORIAN: Self = Self(Ref(&AnyCalendar::new(AnyCalendarKind::Gregorian)));
+    pub const GREGORIAN: Self = Self(AnyCalendar::new(AnyCalendarKind::Gregorian));
     /// The Hebrew calendar
-    pub const HEBREW: Self = Self(Ref(&AnyCalendar::new(AnyCalendarKind::Hebrew)));
+    pub const HEBREW: Self = Self(AnyCalendar::new(AnyCalendarKind::Hebrew));
     /// The Indian calendar
-    pub const INDIAN: Self = Self(Ref(&AnyCalendar::new(AnyCalendarKind::Indian)));
+    pub const INDIAN: Self = Self(AnyCalendar::new(AnyCalendarKind::Indian));
     /// The Hijri Tabular calendar with a Friday epoch
-    pub const HIJRI_TABULAR_FRIDAY: Self = Self(Ref(&AnyCalendar::new(
-        AnyCalendarKind::HijriTabularTypeIIFriday,
-    )));
+    pub const HIJRI_TABULAR_FRIDAY: Self =
+        Self(AnyCalendar::new(AnyCalendarKind::HijriTabularTypeIIFriday));
     /// The Hijri Tabular calendar with a Thursday epoch
-    pub const HIJRI_TABULAR_THURSDAY: Self = Self(Ref(&AnyCalendar::new(
+    pub const HIJRI_TABULAR_THURSDAY: Self = Self(AnyCalendar::new(
         AnyCalendarKind::HijriTabularTypeIIThursday,
-    )));
+    ));
     /// The Hijri Umm al-Qura calendar
-    pub const HIJRI_UMM_AL_QURA: Self =
-        Self(Ref(&AnyCalendar::new(AnyCalendarKind::HijriUmmAlQura)));
+    pub const HIJRI_UMM_AL_QURA: Self = Self(AnyCalendar::new(AnyCalendarKind::HijriUmmAlQura));
     /// The ISO 8601 calendar
-    pub const ISO: Self = Self(Ref(&AnyCalendar::new(AnyCalendarKind::Iso)));
+    pub const ISO: Self = Self(AnyCalendar::new(AnyCalendarKind::Iso));
     /// The Japanese calendar
-    pub const JAPANESE: Self = Self(Ref(&AnyCalendar::new(AnyCalendarKind::Japanese)));
+    pub const JAPANESE: Self = Self(AnyCalendar::new(AnyCalendarKind::Japanese));
     /// The Persian calendar
-    pub const PERSIAN: Self = Self(Ref(&AnyCalendar::new(AnyCalendarKind::Persian)));
+    pub const PERSIAN: Self = Self(AnyCalendar::new(AnyCalendarKind::Persian));
     /// The ROC calendar
-    pub const ROC: Self = Self(Ref(&AnyCalendar::new(AnyCalendarKind::Roc)));
+    pub const ROC: Self = Self(AnyCalendar::new(AnyCalendarKind::Roc));
 
     /// Create a `Calendar` from an ICU [`AnyCalendarKind`].
     #[warn(clippy::wildcard_enum_match_arm)] // Warns if the calendar kind gets out of sync.
@@ -257,13 +252,13 @@ impl Calendar {
     /// Returns whether the current calendar is `ISO`
     #[inline]
     pub fn is_iso(&self) -> bool {
-        matches!(self.0.0, AnyCalendar::Iso(_))
+        matches!(self.0, AnyCalendar::Iso(_))
     }
 
     /// Returns the kind of this calendar
     #[inline]
     pub fn kind(&self) -> AnyCalendarKind {
-        self.0.0.kind()
+        self.0.kind()
     }
 
     /// `CalendarDateFromFields`
@@ -291,7 +286,7 @@ impl Calendar {
         options.overflow = Some(overflow.into());
         options.missing_fields_strategy = Some(MissingFieldsStrategy::Reject);
 
-        let calendar_date = Date::try_from_fields(fields, options, self.0)?;
+        let calendar_date = Date::try_from_fields(fields, options, self.0.clone())?;
         let iso = IsoDate::from_icu4x(calendar_date);
         PlainDate::new_with_overflow(iso.year, iso.month, iso.day, self.clone(), overflow)
     }
@@ -350,8 +345,8 @@ impl Calendar {
                     fields_max.day = Some(40);
                     let fields_min = DateFields::try_from(&fields_min)?;
                     let fields_max = DateFields::try_from(&fields_max)?;
-                    let date_min = Date::try_from_fields(fields_min, options, self.0)?;
-                    let date_max = Date::try_from_fields(fields_max, options, self.0)?;
+                    let date_min = Date::try_from_fields(fields_min, options, self.0.clone())?;
+                    let date_max = Date::try_from_fields(fields_max, options, self.0.clone())?;
 
                     // If *both* are an error, then no date in this year maps to the ISO year range.
                     if IsoDate::from_icu4x(date_min).check_within_limits().is_err()
@@ -363,7 +358,7 @@ impl Calendar {
                 let mut options = DateFromFieldsOptions::default();
                 options.overflow = Some(overflow.into());
                 options.missing_fields_strategy = Some(MissingFieldsStrategy::Reject);
-                let calendar_date = Date::try_from_fields(date_fields, options, self.0)?;
+                let calendar_date = Date::try_from_fields(date_fields, options, self.0.clone())?;
 
                 fields = CalendarFields {
                     month_code: Some(MonthCode(calendar_date.month().to_input().code().0)),
@@ -393,7 +388,7 @@ impl Calendar {
         }
         options.missing_fields_strategy = Some(MissingFieldsStrategy::Ecma);
 
-        let mut calendar_date = Date::try_from_fields(fields, options, self.0)?;
+        let mut calendar_date = Date::try_from_fields(fields, options, self.0.clone())?;
 
         // The MonthDay algorithm wants us to resolve a date *with* the provided year,
         // if one was provided, but then use a reference year afterwards.
@@ -404,7 +399,7 @@ impl Calendar {
             let code = calendar_date.month().to_input().code();
             fields2.month_code = Some(code.0.as_bytes());
 
-            calendar_date = Date::try_from_fields(fields2, options, self.0)?;
+            calendar_date = Date::try_from_fields(fields2, options, self.0.clone())?;
         }
 
         let iso = IsoDate::from_icu4x(calendar_date);
@@ -442,7 +437,7 @@ impl Calendar {
             return Err(TemporalError::r#type().with_message("Must specify year for YearMonth"));
         }
         options.missing_fields_strategy = Some(MissingFieldsStrategy::Ecma);
-        let calendar_date = Date::try_from_fields(fields, options, self.0)?;
+        let calendar_date = Date::try_from_fields(fields, options, self.0.clone())?;
         let iso = IsoDate::from_icu4x(calendar_date);
         PlainYearMonth::new_with_overflow(
             iso.year,
@@ -483,7 +478,7 @@ impl Calendar {
         early_constrain_date_duration(&duration)?;
         let mut options = DateAddOptions::default();
         options.overflow = Some(overflow.into());
-        let calendar_date = date.to_icu4x(self.0);
+        let calendar_date = date.to_icu4x(self.0.clone());
         let added = calendar_date.try_added_with_options(duration, options)?;
 
         let iso = IsoDate::from_icu4x(added);
@@ -503,8 +498,8 @@ impl Calendar {
         }
         let mut options = DateDifferenceOptions::default();
         options.largest_unit = Some(largest_unit.try_into()?);
-        let calendar_date1 = one.to_icu4x(self.0);
-        let calendar_date2 = two.to_icu4x(self.0);
+        let calendar_date1 = one.to_icu4x(self.0.clone());
+        let calendar_date2 = two.to_icu4x(self.0.clone());
 
         // Infallible for supported calendars
         let added = calendar_date1
@@ -530,7 +525,7 @@ impl Calendar {
         if self.is_iso() {
             return None;
         }
-        let calendar_date = iso_date.to_icu4x(self.0);
+        let calendar_date = iso_date.to_icu4x(self.0.clone());
         calendar_date.year().era().map(|era_info| era_info.era)
     }
 
@@ -539,7 +534,7 @@ impl Calendar {
         if self.is_iso() {
             return None;
         }
-        let calendar_date = iso_date.to_icu4x(self.0);
+        let calendar_date = iso_date.to_icu4x(self.0.clone());
         calendar_date.year().era().map(|era_info| era_info.year)
     }
 
@@ -548,7 +543,7 @@ impl Calendar {
         if self.is_iso() {
             return iso_date.year;
         }
-        let calendar_date = iso_date.to_icu4x(self.0);
+        let calendar_date = iso_date.to_icu4x(self.0.clone());
         calendar_date.year().extended_year()
     }
 
@@ -557,13 +552,13 @@ impl Calendar {
         if self.is_iso() {
             return iso_date.month;
         }
-        let calendar_date = iso_date.to_icu4x(self.0);
+        let calendar_date = iso_date.to_icu4x(self.0.clone());
         calendar_date.month().ordinal
     }
 
     /// `CalendarMonthCode`
     pub fn month_code(&self, iso_date: &IsoDate) -> MonthCode {
-        let calendar_date = iso_date.to_icu4x(self.0);
+        let calendar_date = iso_date.to_icu4x(self.0.clone());
         MonthCode(calendar_date.month().to_input().code().0)
     }
 
@@ -572,7 +567,7 @@ impl Calendar {
         if self.is_iso() {
             return iso_date.day;
         }
-        let calendar_date = iso_date.to_icu4x(self.0);
+        let calendar_date = iso_date.to_icu4x(self.0.clone());
         calendar_date.day_of_month().0
     }
 
@@ -583,7 +578,7 @@ impl Calendar {
 
     /// `CalendarDayOfYear`
     pub fn day_of_year(&self, iso_date: &IsoDate) -> u16 {
-        let calendar_date = iso_date.to_icu4x(self.0);
+        let calendar_date = iso_date.to_icu4x(self.0.clone());
         calendar_date.day_of_year().0
     }
 
@@ -599,13 +594,7 @@ impl Calendar {
     /// `CalendarYearOfWeek`
     pub fn year_of_week(&self, iso_date: &IsoDate) -> Option<i32> {
         if self.is_iso() {
-            return Some(
-                iso_date
-                    .to_icu4x(self.0)
-                    .to_calendar(Iso)
-                    .week_of_year()
-                    .iso_year,
-            );
+            return Some(iso_date.to_icu4x(Iso).week_of_year().iso_year);
         }
         // TODO: Research in ICU4X and determine best approach.
         None
@@ -618,13 +607,13 @@ impl Calendar {
 
     /// `CalendarDaysInMonth`
     pub fn days_in_month(&self, iso_date: &IsoDate) -> u16 {
-        let calendar_date = iso_date.to_icu4x(self.0);
+        let calendar_date = iso_date.to_icu4x(self.0.clone());
         calendar_date.days_in_month() as u16
     }
 
     /// `CalendarDaysInYear`
     pub fn days_in_year(&self, iso_date: &IsoDate) -> u16 {
-        let calendar_date = iso_date.to_icu4x(self.0);
+        let calendar_date = iso_date.to_icu4x(self.0.clone());
         calendar_date.days_in_year()
     }
 
@@ -633,20 +622,20 @@ impl Calendar {
         if self.is_iso() {
             return 12;
         }
-        let calendar_date = iso_date.to_icu4x(self.0);
+        let calendar_date = iso_date.to_icu4x(self.0.clone());
         calendar_date.months_in_year() as u16
     }
 
     /// `CalendarInLeapYear`
     pub fn in_leap_year(&self, iso_date: &IsoDate) -> bool {
-        let calendar_date = iso_date.to_icu4x(self.0);
+        let calendar_date = iso_date.to_icu4x(self.0.clone());
         calendar_date.is_in_leap_year()
     }
 
     /// Returns the identifier of this calendar slot.
     pub fn identifier(&self) -> &'static str {
         // icu_calendar lists iso8601 and julian as None
-        match icu_calendar::Calendar::calendar_algorithm(self.0.0) {
+        match icu_calendar::Calendar::calendar_algorithm(&self.0) {
             Some(c) => c.as_str(),
             None if self.is_iso() => "iso8601",
             None => "julian",
