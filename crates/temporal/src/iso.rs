@@ -506,15 +506,22 @@ impl IsoDate {
 }
 
 impl IsoDate {
-    /// Creates `[[ISOYear]]`, `[[isoMonth]]`, `[[isoDay]]` fields from `ICU4X`'s `Date<Iso>` struct.
+    /// Creates `ICU4X`'s `Date` struct from `[[ISOYear]]`, `[[isoMonth]]`, `[[isoDay]]` fields.
     pub(crate) fn to_icu4x<A: AsCalendar>(self, calendar: A) -> IcuDate<A> {
-        IcuDate::from_rata_die(self.to_rd(), calendar)
+        IcuDate::try_new_gregorian(self.year, self.month, self.day)
+            .unwrap_or_else(|_| {
+                let mut fields = icu_calendar::types::DateFields::default();
+                fields.extended_year = Some(self.year);
+                fields.ordinal_month = Some(self.month);
+                fields.day = Some(self.day);
+                IcuDate::try_from_fields(fields, Default::default(), Gregorian).unwrap_or_else(
+                    |_| IcuDate::from_rata_die(icu_calendar::types::RataDie::new(0), Gregorian),
+                )
+            })
+            .to_calendar(calendar)
     }
 
-    pub(crate) fn to_rd(self) -> icu_calendar::types::RataDie {
-        calendrical_calculations::gregorian::fixed_from_gregorian(self.year, self.month, self.day)
-    }
-
+    /// Creates `[[ISOYear]]`, `[[isoMonth]]`, `[[isoDay]]` fields from `ICU4X`'s `Date<Iso>` struct.
     pub(crate) fn from_icu4x<A: AsCalendar>(date: IcuDate<A>) -> Self {
         let date = date.to_calendar(Gregorian);
         Self::new_unchecked(
