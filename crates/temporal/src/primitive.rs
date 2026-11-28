@@ -4,7 +4,7 @@ use core::cmp::Ordering;
 
 use crate::{error::ErrorMessage, TemporalError, TemporalResult};
 use num_traits::float::FloatCore;
-use num_traits::{AsPrimitive, FromPrimitive, PrimInt};
+use num_traits::{AsPrimitive, FromPrimitive, PrimInt, Unsigned};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct FiniteF64(pub(crate) f64);
@@ -109,6 +109,18 @@ impl FiniteF64 {
             return Err(TemporalError::range().with_enum(ErrorMessage::NumberNotPositive));
         }
         Ok(truncated_value)
+    }
+
+    /// Truncate the current `FiniteF64` to an unsigned integer `T`, throwing an error if the value is negative.
+    pub fn as_unsigned_integer_with_truncation<T>(&self) -> TemporalResult<T>
+    where
+        T: PrimInt + Unsigned + AsPrimitive<f64>,
+        f64: AsPrimitive<T>,
+    {
+        if FloatCore::trunc(self.0) < 0.0 {
+            return Err(TemporalError::range().with_enum(ErrorMessage::NumberNotNonNegative));
+        }
+        Ok(self.as_integer_with_truncation::<T>())
     }
 }
 
@@ -382,6 +394,49 @@ mod tests {
             .as_positive_integer_with_truncation::<i32>()
             .unwrap();
         assert_eq!(truncated, 1);
+    }
+
+    #[test]
+    fn finitef64_as_unsigned_integer_with_truncation() {
+        let zero = FiniteF64::from(0);
+        assert_eq!(zero.as_unsigned_integer_with_truncation::<u8>(), Ok(0));
+
+        for value in [0.5, 0.9, -0.5] {
+            let finite = FiniteF64::try_from(value).unwrap();
+            assert_eq!(finite.as_unsigned_integer_with_truncation::<u8>(), Ok(0));
+        }
+
+        let one_point_one = FiniteF64::try_from(1.1).unwrap();
+        assert_eq!(
+            one_point_one.as_unsigned_integer_with_truncation::<u8>(),
+            Ok(1)
+        );
+        let one_point_nine = FiniteF64::try_from(1.9).unwrap();
+        assert_eq!(
+            one_point_nine.as_unsigned_integer_with_truncation::<u8>(),
+            Ok(1)
+        );
+        let five = FiniteF64::from(5);
+        assert_eq!(five.as_unsigned_integer_with_truncation::<u8>(), Ok(5));
+
+        for value in [-1.2, -4.0] {
+            let finite = FiniteF64::try_from(value).unwrap();
+            let truncated = finite.as_unsigned_integer_with_truncation::<u8>();
+            assert_eq!(
+                truncated.map_err(|err| err.into_message()),
+                Err("integer must be non-negative.")
+            );
+        }
+
+        let above_u8 = FiniteF64::try_from(300.7).unwrap();
+        assert_eq!(
+            above_u8.as_unsigned_integer_with_truncation::<u8>(),
+            Ok(u8::MAX)
+        );
+        assert_eq!(
+            above_u8.as_unsigned_integer_with_truncation::<u16>(),
+            Ok(300)
+        );
     }
 
     #[test]
