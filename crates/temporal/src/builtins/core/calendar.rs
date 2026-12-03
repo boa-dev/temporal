@@ -136,8 +136,8 @@ impl Calendar {
                     ))
                 }
             }
-            AnyCalendarKind::HijriSimulatedMecca => {
-                // This calendar is currently unsupported by Temporal
+            AnyCalendarKind::HijriSimulatedMecca | AnyCalendarKind::Julian => {
+                // These calendars are currently unsupported by Temporal
                 &AnyCalendar::Iso(Iso)
             }
             AnyCalendarKind::HijriTabularTypeIIThursday => {
