@@ -167,6 +167,8 @@ pub const BASIC_RUNTIME_DEPS: &[&str] = &[
     "icu_locale",
     "icu_locale_core",
     "icu_locale_data",
+    "icu_locale_fallback",
+    "icu_locale_fallback_data",
     "icu_provider",
     "ixdtf",
     "litemap",
