@@ -350,6 +350,28 @@ fn test_regression_pacific_norfolk() {
     test_data_for_id("Pacific/Norfolk");
 }
 
+/// A zone that is a single line of rules has no LMT line to start from, so
+/// the rules fire from the beginning of time.
+#[test]
+fn test_regression_cst6cdt() {
+    test_data_for_id("CST6CDT");
+}
+
+#[test]
+fn test_regression_est5edt() {
+    test_data_for_id("EST5EDT");
+}
+
+#[test]
+fn test_regression_mst7mdt() {
+    test_data_for_id("MST7MDT");
+}
+
+#[test]
+fn test_regression_pst8pdt() {
+    test_data_for_id("PST8PDT");
+}
+
 // Full IANA database coverage — failures collected and reported together.
 #[test]
 fn test_all_zones() {

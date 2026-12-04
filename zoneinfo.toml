@@ -47,4 +47,9 @@ zones = [
     "Europe/Sofia",
     "Europe/Vilnius",
     "Pacific/Norfolk",
+    # Single-line zones in `backward` whose rules fire from the beginning of time.
+    "CST6CDT",
+    "EST5EDT",
+    "MST7MDT",
+    "PST8PDT",
 ]

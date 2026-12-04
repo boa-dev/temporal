@@ -15,21 +15,34 @@ use crate::{
 };
 
 #[derive(Debug)]
-pub struct LastRules {
-    pub standard: Rule,
-    pub saving: Option<Rule>,
+pub enum LastRules {
+    /// Standard time, alternating with `saving` when DST recurs.
+    Standard {
+        standard: Rule,
+        saving: Option<Rule>,
+    },
+    /// DST outlasts every standard rule, so it runs all year.
+    AllYearDst {
+        saving: Rule,
+        standard: Option<Rule>,
+    },
 }
 
 impl LastRules {
     /// Determines the final year from the rules in `LastRules`, returning `None` if
     /// the year is MAX (a.k.a., undefined).
     pub(crate) fn final_year(&self) -> i32 {
-        let std_final_year = self.standard.to_year_to_u16().map(i32::from);
+        let (standard, saving) = match self {
+            Self::Standard { standard, saving } => (standard, saving.as_ref()),
+            Self::AllYearDst { saving, .. } => {
+                return saving
+                    .to_year_to_u16()
+                    .map_or(i32::from(saving.from), i32::from)
+            }
+        };
+        let std_final_year = standard.to_year_to_u16().map(i32::from);
 
-        let dst_final_year = self
-            .saving
-            .as_ref()
-            .map(|r| r.to_year_to_u16().map(i32::from));
+        let dst_final_year = saving.map(|r| r.to_year_to_u16().map(i32::from));
         let to_year_final = if let Some(dst_year) = dst_final_year {
             std_final_year.max(dst_year)
         } else {
@@ -37,14 +50,14 @@ impl LastRules {
         };
 
         // If we have a MAX result, then we need to use the from year as final year.
-        to_year_final.unwrap_or(self.final_from_year())
+        to_year_final.unwrap_or(Self::final_from_year(standard, saving))
     }
 
-    fn final_from_year(&self) -> i32 {
-        if let Some(dst) = self.saving.as_ref() {
-            dst.from.max(self.standard.from) as i32
+    fn final_from_year(standard: &Rule, saving: Option<&Rule>) -> i32 {
+        if let Some(dst) = saving {
+            dst.from.max(standard.from) as i32
         } else {
-            self.standard.from as i32
+            standard.from as i32
         }
     }
 }
@@ -95,6 +108,15 @@ impl Rules {
             .collect()
     }
 
+    /// The earliest FROM year of any rule.
+    pub(crate) fn first_year(&self) -> i32 {
+        self.rules
+            .iter()
+            .map(|rule| i32::from(rule.from))
+            .min()
+            .expect("a Rules table holds at least one rule")
+    }
+
     /// The latest transition time produced by a rule that stops at a TO year.
     ///
     /// The POSIX string only encodes the rules running to max, so every
@@ -109,13 +131,14 @@ impl Rules {
             .max()
     }
 
-    pub(crate) fn find_initial_transition_letter(&self) -> Option<String> {
-        let first_rule = self
-            .rules
+    /// The rule in effect before any fires: the earliest with a SAVE of zero,
+    /// else the earliest rule, as zic does.
+    pub(crate) fn initial_rule(&self) -> &Rule {
+        self.rules
             .iter()
             .find(|rule| rule.save == Time::default())
-            .expect("A rule must exist with a SAVE = 0");
-        first_rule.letter.clone()
+            .or_else(|| self.rules.first())
+            .expect("a Rules table holds at least one rule")
     }
 
     pub(crate) fn search_last_active_rule(&self, transition_point: i64) -> Option<&Rule> {
@@ -158,6 +181,8 @@ impl Rules {
     pub(crate) fn get_last_rules(&self) -> LastRules {
         let mut final_epoch_days = i32::MIN;
         let mut final_rule = None;
+        let mut final_std_epoch_days = i32::MIN;
+        let mut final_standard = None;
         let mut std_max = None;
         let mut savings_max = None;
 
@@ -170,6 +195,10 @@ impl Rules {
                     final_epoch_days = epoch_days;
                     final_rule = Some(rule.clone());
                 }
+                if !rule.is_dst() && final_std_epoch_days < epoch_days {
+                    final_std_epoch_days = epoch_days;
+                    final_standard = Some(rule.clone());
+                }
             }
 
             if rule.to == Some(ToYear::Max) {
@@ -181,15 +210,23 @@ impl Rules {
             }
         }
 
-        let standard = if let Some(max_rule) = std_max {
-            max_rule
-        } else {
-            final_rule.expect("must be set")
-        };
-
-        LastRules {
-            standard,
-            saving: savings_max,
+        // As in zic, DST runs all year once a DST rule outlasts every standard rule.
+        match (std_max, savings_max) {
+            (Some(standard), saving) => LastRules::Standard { standard, saving },
+            (None, Some(saving)) => LastRules::AllYearDst {
+                saving,
+                standard: final_standard,
+            },
+            (None, None) => match final_rule.expect("must be set") {
+                saving if saving.is_dst() => LastRules::AllYearDst {
+                    saving,
+                    standard: final_standard,
+                },
+                standard => LastRules::Standard {
+                    standard,
+                    saving: None,
+                },
+            },
         }
     }
 }
