@@ -133,6 +133,13 @@ impl TransitionAccumulator {
         self.0.last_key_value().map(|(_, (t, _))| t)
     }
 
+    /// Keeps the last transition through the merge.
+    pub(crate) fn pin_last(&mut self) {
+        if let Some(mut last) = self.0.last_entry() {
+            last.get_mut().1 = MergeEligibility::Pinned;
+        }
+    }
+
     /// Collapse runs of merge-eligible transitions that share the preceding
     /// `(offset, dst, format)`.
     pub(crate) fn merge(self) -> MergedTransitions {

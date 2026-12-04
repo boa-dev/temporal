@@ -8,7 +8,7 @@ use crate::{
     rule::{LastRules, Rule},
     types::{
         rule::{DayOfMonth, WeekDay},
-        Month, QualifiedTime, Sign, Time,
+        Month, QualifiedTime, Time,
     },
     zone::ZoneEntry,
 };
@@ -42,11 +42,17 @@ impl PosixTimeZone {
     }
 
     pub(crate) fn from_zone_and_rules(entry: &ZoneEntry, rules: &LastRules) -> Self {
-        let offset = entry.std_offset.add(rules.standard.save);
+        let (standard, saving) = match rules {
+            LastRules::Standard { standard, saving } => (standard, saving.as_ref()),
+            LastRules::AllYearDst { saving, standard } => {
+                return Self::all_year_dst(entry, saving, standard.as_ref())
+            }
+        };
+        let offset = entry.std_offset.add(standard.save);
         let formatted = entry.format.format(
             entry.std_offset.as_secs(),
-            rules.standard.letter.as_deref(),
-            rules.standard.is_dst(),
+            standard.letter.as_deref(),
+            standard.is_dst(),
         );
         let is_numeric = is_numeric(&formatted);
         let abbr = PosixAbbreviation {
@@ -54,7 +60,7 @@ impl PosixTimeZone {
             formatted,
         };
 
-        let transition_info = rules.saving.as_ref().map(|rule| {
+        let transition_info = saving.map(|rule| {
             let formatted = entry.format.format(
                 entry.std_offset.as_secs() + rule.save.as_secs(),
                 rule.letter.as_deref(),
@@ -65,16 +71,10 @@ impl PosixTimeZone {
                 formatted,
             };
             let savings = rule.save;
-            let start = PosixDateTime::from_rule_and_transition_info(
-                rule,
-                entry.std_offset,
-                rules.standard.save,
-            );
-            let end = PosixDateTime::from_rule_and_transition_info(
-                &rules.standard,
-                entry.std_offset,
-                rule.save,
-            );
+            let start =
+                PosixDateTime::from_rule_and_transition_info(rule, entry.std_offset, standard.save);
+            let end =
+                PosixDateTime::from_rule_and_transition_info(standard, entry.std_offset, rule.save);
             PosixTransition {
                 abbr,
                 savings,
@@ -87,6 +87,45 @@ impl PosixTimeZone {
             abbr,
             offset,
             transition_info,
+        }
+    }
+
+    /// zic's footer for DST all year (`stringzone` in zic.c), e.g.
+    /// `XXX3EDT4,0/0,J365/23`: positive DST becomes a fake zone with negative DST.
+    fn all_year_dst(entry: &ZoneEntry, saving: &Rule, standard: Option<&Rule>) -> Self {
+        let std_offset = entry.std_offset.as_secs();
+        let save = saving.save.as_secs();
+        let (offset, formatted) = if save >= 0 {
+            (std_offset + 2 * save, String::from("XXX"))
+        } else {
+            let letter = standard.and_then(|rule| rule.letter.as_deref());
+            (std_offset, entry.format.format(std_offset, letter, false))
+        };
+        let dst_save = -save.abs();
+        let dst_formatted = entry
+            .format
+            .format(offset + dst_save, saving.letter.as_deref(), true);
+        Self {
+            abbr: PosixAbbreviation {
+                is_numeric: is_numeric(&formatted),
+                formatted,
+            },
+            offset: Time::from_seconds(offset),
+            transition_info: Some(PosixTransition {
+                abbr: PosixAbbreviation {
+                    is_numeric: is_numeric(&dst_formatted),
+                    formatted: dst_formatted,
+                },
+                savings: Time::from_seconds(dst_save),
+                start: PosixDateTime {
+                    date: PosixDate::JulianLeap(0),
+                    time: Time::default(),
+                },
+                end: PosixDateTime {
+                    date: PosixDate::JulianNoLeap(365),
+                    time: Time::from_seconds(86_400 + dst_save),
+                },
+            }),
         }
     }
 }
@@ -236,11 +275,13 @@ pub struct PosixDateTime {
 }
 
 impl PosixDateTime {
+    /// `savings` is the SAVE in effect before `rule` fires: POSIX transition
+    /// times are local time in the offset being transitioned from.
     pub(crate) fn from_rule_and_transition_info(rule: &Rule, offset: Time, savings: Time) -> Self {
         let (date, time_overflow) = PosixDate::from_rule(rule);
         let time = match rule.at {
             QualifiedTime::Local(time) => time,
-            QualifiedTime::Standard(standard_time) => standard_time.add(rule.save),
+            QualifiedTime::Standard(standard_time) => standard_time.add(savings),
             QualifiedTime::Universal(universal_time) => universal_time.add(offset).add(savings),
         };
         let time = time.add(Time::from_seconds(time_overflow));
@@ -266,7 +307,11 @@ fn write_abbr(posix_abbr: &PosixAbbreviation, output: &mut String) -> core::fmt:
 
 fn write_inverted_time(time: &Time, output: &mut String) -> core::fmt::Result {
     // Yep, it's inverted
-    if time.sign == Sign::Positive && time.hour != 0 {
+    write_signed_time(&Time::from_seconds(-time.as_secs()), output)
+}
+
+fn write_signed_time(time: &Time, output: &mut String) -> core::fmt::Result {
+    if time.as_secs() < 0 {
         write!(output, "-")?;
     }
     write_time(time, output)
@@ -295,7 +340,7 @@ fn write_date_time(datetime: &PosixDateTime, output: &mut String) -> core::fmt::
     }
     if datetime.time != Time::two_hour() {
         write!(output, "/")?;
-        write_time(&datetime.time, output)?;
+        write_signed_time(&datetime.time, output)?;
     }
     Ok(())
 }
