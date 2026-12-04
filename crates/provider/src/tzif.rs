@@ -1289,6 +1289,17 @@ mod tests {
         assert_eq!(id, "Europe/Berlin");
     }
 
+    /// `CompiledTzdbProvider` resolves identifiers with the baked normalizer but
+    /// reads transitions from `jiff-tzdb`, so both must come from one tzdata release.
+    #[test]
+    fn jiff_tzdb_matches_baked_tzdata_version() {
+        assert_eq!(
+            jiff_tzdb::VERSION,
+            Some(&*SINGLETON_IANA_NORMALIZER.version),
+            "bump `jiff-tzdb` in Cargo.toml to the release embedding zoneinfo.toml's tzdata"
+        );
+    }
+
     #[test]
     fn available_ids() {
         let provider = FsTzdbProvider::default();
