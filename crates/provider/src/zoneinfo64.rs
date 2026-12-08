@@ -1,11 +1,12 @@
 use crate::CompiledNormalizer;
+use alloc::{borrow::Cow, string::String};
 use core::str;
 use zoneinfo64::{PossibleOffset, Zone, ZoneInfo64};
 
 use crate::provider::{
     CandidateEpochNanoseconds, EpochNanosecondsAndOffset, GapEntryOffsets, IsoDateTime,
-    NormalizerAndResolver, ResolvedId, TimeZoneProviderResult, TimeZoneResolver,
-    TransitionDirection, UtcOffsetSeconds,
+    NamedTimeZoneResolver, NormalizerAndResolver, ResolvedId, TimeZoneProviderResult,
+    TimeZoneResolver, TransitionDirection, UtcOffsetSeconds,
 };
 use crate::{
     epoch_nanoseconds::{seconds_to_nanoseconds, EpochNanoseconds, NS_IN_S},
@@ -167,5 +168,13 @@ impl TimeZoneResolver for ZoneInfo64<'_> {
         };
 
         Ok(transition.map(|transition| EpochNanoseconds::from_seconds(transition.since)))
+    }
+}
+
+impl NamedTimeZoneResolver for ZoneInfo64<'_> {
+    fn identifier(&self, identifier: ResolvedId) -> TimeZoneProviderResult<Cow<'_, str>> {
+        let zone = get(self, identifier)?;
+        let name: String = zone.name().chars().collect();
+        Ok(Cow::Owned(name))
     }
 }

@@ -316,6 +316,41 @@ normalizer_deref_impl!(alloc::rc::Rc<P>);
 #[cfg(target_has_atomic = "ptr")]
 normalizer_deref_impl!(alloc::sync::Arc<P>);
 
+/// A type capable of normalizing and canonicalizing time zone identifiers as strings.
+pub trait StrTimeZoneNormalizer {
+    /// Case-normalize an IANA time zone identifier.
+    fn normalized(&self, ident: &[u8]) -> TimeZoneProviderResult<Cow<'_, str>>;
+
+    /// Canonicalize a normalized IANA time zone identifier to its primary identifier.
+    fn canonicalized(&self, normalized: &[u8]) -> TimeZoneProviderResult<Cow<'_, str>>;
+}
+
+macro_rules! str_normalizer_deref_impl {
+    ($target:ty) => {
+        impl<P> StrTimeZoneNormalizer for $target
+        where
+            P: StrTimeZoneNormalizer + ?Sized,
+        {
+            #[inline]
+            fn normalized(&self, ident: &[u8]) -> TimeZoneProviderResult<Cow<'_, str>> {
+                (**self).normalized(ident)
+            }
+
+            #[inline]
+            fn canonicalized(&self, normalized: &[u8]) -> TimeZoneProviderResult<Cow<'_, str>> {
+                (**self).canonicalized(normalized)
+            }
+        }
+    };
+}
+
+str_normalizer_deref_impl!(&P);
+str_normalizer_deref_impl!(&mut P);
+str_normalizer_deref_impl!(alloc::boxed::Box<P>);
+str_normalizer_deref_impl!(alloc::rc::Rc<P>);
+#[cfg(target_has_atomic = "ptr")]
+str_normalizer_deref_impl!(alloc::sync::Arc<P>);
+
 /// An id for a resolved timezone, for use with a [`TimeZoneResolver`]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct ResolvedId(pub usize);
@@ -391,6 +426,38 @@ resolver_deref_impl!(alloc::rc::Rc<P>);
 #[cfg(target_has_atomic = "ptr")]
 resolver_deref_impl!(alloc::sync::Arc<P>);
 
+/// A [`TimeZoneResolver`] that can map a [`ResolvedId`] back to its uncanonicalized IANA identifier.
+///
+/// Needed for using [`StrNormalizerAndResolver`].
+///
+/// Implementations must assign distinct [`ResolvedId`] values to distinct IANA identifiers
+/// (including aliases) so that canonical and non-canonical identifiers remain distinguishable.
+pub trait NamedTimeZoneResolver: TimeZoneResolver {
+    /// Return the IANA identifier corresponding to `identifier`.
+    fn identifier(&self, identifier: ResolvedId) -> TimeZoneProviderResult<Cow<'_, str>>;
+}
+
+macro_rules! named_resolver_deref_impl {
+    ($target:ty) => {
+        impl<P> NamedTimeZoneResolver for $target
+        where
+            P: NamedTimeZoneResolver + ?Sized,
+        {
+            #[inline]
+            fn identifier(&self, identifier: ResolvedId) -> TimeZoneProviderResult<Cow<'_, str>> {
+                (**self).identifier(identifier)
+            }
+        }
+    };
+}
+
+named_resolver_deref_impl!(&P);
+named_resolver_deref_impl!(&mut P);
+named_resolver_deref_impl!(alloc::boxed::Box<P>);
+named_resolver_deref_impl!(alloc::rc::Rc<P>);
+#[cfg(target_has_atomic = "ptr")]
+named_resolver_deref_impl!(alloc::sync::Arc<P>);
+
 /// A type that can both normalize and resolve, which implements [`TimeZoneProvider`]
 #[derive(Default, Copy, Clone, Debug)]
 pub struct NormalizerAndResolver<C, R> {
@@ -404,6 +471,16 @@ impl<R> NormalizerAndResolver<CompiledNormalizer, R> {
         Self {
             resolver,
             canonicalizer: CompiledNormalizer,
+        }
+    }
+}
+
+impl<C, R> NormalizerAndResolver<C, R> {
+    /// Create a new [`NormalizerAndResolver`] from an explicit normalizer and resolver.
+    pub fn from_parts(canonicalizer: C, resolver: R) -> Self {
+        Self {
+            resolver,
+            canonicalizer,
         }
     }
 }
@@ -429,6 +506,88 @@ impl<C: TimeZoneNormalizer, R: TimeZoneResolver> TimeZoneProvider for Normalizer
             resolved: id.resolved,
         })
     }
+    fn candidate_nanoseconds_for_local_epoch_nanoseconds(
+        &self,
+        id: TimeZoneId,
+        local_datetime: IsoDateTime,
+    ) -> TimeZoneProviderResult<CandidateEpochNanoseconds> {
+        self.resolver
+            .candidate_nanoseconds_for_local_epoch_nanoseconds(id.resolved, local_datetime)
+    }
+
+    fn transition_nanoseconds_for_utc_epoch_nanoseconds(
+        &self,
+        id: TimeZoneId,
+        epoch_nanoseconds: i128,
+    ) -> TimeZoneProviderResult<UtcOffsetSeconds> {
+        self.resolver
+            .transition_nanoseconds_for_utc_epoch_nanoseconds(id.resolved, epoch_nanoseconds)
+    }
+
+    fn get_time_zone_transition(
+        &self,
+        id: TimeZoneId,
+        epoch_nanoseconds: i128,
+        direction: TransitionDirection,
+    ) -> TimeZoneProviderResult<Option<EpochNanoseconds>> {
+        self.resolver
+            .get_time_zone_transition(id.resolved, epoch_nanoseconds, direction)
+    }
+}
+
+/// A [`TimeZoneProvider`] combining a [`StrTimeZoneNormalizer`] with a [`NamedTimeZoneResolver`].
+///
+/// Needed for implementing [`TimeZoneProvider`] using normalizers that do not provide any form
+/// of numeric id for their identifiers.
+///
+/// Both [`TimeZoneId::normalized`] and [`TimeZoneId::resolved`] store indices returned by the
+/// resolver, allowing string-based normalizers to satisfy [`TimeZoneProvider`] without needing
+/// integer normalizer indices.
+#[derive(Default, Copy, Clone, Debug)]
+pub struct StrNormalizerAndResolver<C, R> {
+    normalizer: C,
+    resolver: R,
+}
+
+impl<C, R> StrNormalizerAndResolver<C, R> {
+    /// Create a new [`StrNormalizerAndResolver`] from a string normalizer and a named resolver.
+    pub fn new(normalizer: C, resolver: R) -> Self {
+        Self {
+            normalizer,
+            resolver,
+        }
+    }
+}
+
+impl<C: StrTimeZoneNormalizer, R: NamedTimeZoneResolver> TimeZoneProvider
+    for StrNormalizerAndResolver<C, R>
+{
+    fn get(&self, ident: &[u8]) -> TimeZoneProviderResult<TimeZoneId> {
+        let normalized = self.normalizer.normalized(ident)?;
+        let resolved = self.resolver.get_id(normalized.as_bytes())?;
+        Ok(TimeZoneId {
+            normalized: NormalizedId(resolved.0),
+            resolved,
+        })
+    }
+
+    fn identifier(&self, id: TimeZoneId) -> TimeZoneProviderResult<Cow<'_, str>> {
+        self.resolver.identifier(ResolvedId(id.normalized.0))
+    }
+
+    fn canonicalized(&self, id: TimeZoneId) -> TimeZoneProviderResult<TimeZoneId> {
+        let normalized_name = self.resolver.identifier(ResolvedId(id.normalized.0))?;
+        let canonical_name = self.normalizer.canonicalized(normalized_name.as_bytes())?;
+        let canonical_id = self
+            .resolver
+            .get_id(canonical_name.as_bytes())
+            .unwrap_or(ResolvedId(id.normalized.0));
+        Ok(TimeZoneId {
+            normalized: NormalizedId(canonical_id.0),
+            resolved: id.resolved,
+        })
+    }
+
     fn candidate_nanoseconds_for_local_epoch_nanoseconds(
         &self,
         id: TimeZoneId,
