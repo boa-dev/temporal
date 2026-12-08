@@ -1051,6 +1051,7 @@ dependencies = [
  "diplomat-runtime",
  "icu_calendar",
  "icu_locale_core",
+ "icu_time",
  "num-traits",
  "temporal",
  "timezone_provider",
