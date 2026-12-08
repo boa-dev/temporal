@@ -35,6 +35,12 @@ impl ZoneInfo64TzdbProvider<'_> {
     }
 }
 
+/// A [`TimeZoneProvider`](crate::provider::TimeZoneProvider) that uses ICU4C `zoneinfo64.res`
+/// data with ICU4X's IANA identifier normalizer.
+#[cfg(feature = "icu4x_normalizer")]
+pub type ZoneInfo64Icu4xTzdbProvider<'a> =
+    crate::provider::StrNormalizerAndResolver<crate::Icu4xNormalizer, ZoneInfo64<'a>>;
+
 fn get<'a>(zi: &'a ZoneInfo64<'a>, id: ResolvedId) -> TimeZoneProviderResult<Zone<'a>> {
     let id = u16::try_from(id.0)
         .map_err(|_| TimeZoneProviderError::Range("Unknown timezone identifier"))?;
