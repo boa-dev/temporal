@@ -35,7 +35,12 @@ iana-time-zone = { workspace = true, optional = true }
 calendrical_calculations = "0.2.4"
 
 [dev-dependencies]
-timezone_provider = { workspace = true, features = ["zoneinfo64", "experimental_tzif"] }
+timezone_provider = { workspace = true, features = [
+    "zoneinfo64",
+    "experimental_tzif",
+    "icu4x_normalizer",
+] }
+icu_time = { workspace = true, features = ["compiled_data"] }
 zoneinfo64 = { workspace = true }
 resb = "0.1.0"
 criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }

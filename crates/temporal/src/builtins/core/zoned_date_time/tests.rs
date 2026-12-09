@@ -35,6 +35,21 @@ macro_rules! test_all_providers {
             $b
         }
 
+        $(#[cfg($cfg_zi)])? {
+            std::println!("Testing ZoneInfo64Icu4xProvider:");
+            let zi_data =
+                zoneinfo64::ZoneInfo64::try_from_u32s(&ZONEINFO64_RES_FOR_TESTING).unwrap();
+            let zi_provider = timezone_provider::zoneinfo64::ZoneInfo64Icu4xTzdbProvider::new(
+                timezone_provider::Icu4xNormalizer::from(
+                    icu_time::zone::iana::IanaParserExtended::new(),
+                ),
+                zi_data,
+            );
+            let $provider = &zi_provider;
+
+            $b
+        }
+
         $(#[cfg($cfg_fs)])? #[cfg(feature = "tzdb")] {
             std::println!("Testing FS (note: May fail with bad local tzdb data):");
             let fs = timezone_provider::tzif::FsTzdbProvider::default();
