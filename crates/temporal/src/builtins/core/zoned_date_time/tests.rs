@@ -418,6 +418,34 @@ fn overflow_reject_throws() {
 }
 
 #[test]
+fn with_offset_defaults_to_prefer() {
+    test_all_providers!(provider: {
+        let zdt =
+            parse_zdt_with_reject("2024-03-01T12:00:00-05:00[America/New_York]", provider)
+                .unwrap();
+
+        let result = zdt
+            .with_with_provider(
+                ZonedDateTimeFields {
+                    calendar_fields: CalendarFields::new().with_month(6),
+                    time: Default::default(),
+                    offset: None,
+                },
+                None,
+                None,
+                None,
+                provider,
+            )
+            .unwrap();
+
+        assert_eq!(
+            result.to_string_with_provider(provider).unwrap(),
+            "2024-06-01T12:00:00-04:00[America/New_York]"
+        );
+    })
+}
+
+#[test]
 fn static_tzdb_zdt_test() {
     test_all_providers!(#[cfg_for_fs(not(target_os = "windows"))] provider: {
         use crate::{Calendar, TimeZone};
