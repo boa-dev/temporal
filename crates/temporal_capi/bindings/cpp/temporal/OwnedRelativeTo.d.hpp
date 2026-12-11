@@ -41,8 +41,8 @@ namespace temporal {
  * we need a way to produce that result.
  */
 struct OwnedRelativeTo {
-    std::unique_ptr<temporal::PlainDate> date;
-    std::unique_ptr<temporal::ZonedDateTime> zoned;
+    temporal::diplomat::maybe_null<std::unique_ptr<temporal::PlainDate>> date;
+    temporal::diplomat::maybe_null<std::unique_ptr<temporal::ZonedDateTime>> zoned;
 
   inline static temporal::diplomat::result<temporal::OwnedRelativeTo, temporal::TemporalError> from_utf8(std::string_view s);
 

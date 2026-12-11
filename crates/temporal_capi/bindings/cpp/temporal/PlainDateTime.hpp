@@ -236,7 +236,7 @@ inline temporal::diplomat::result<std::unique_ptr<temporal::PlainDateTime>, temp
     return result.is_ok ? temporal::diplomat::result<std::unique_ptr<temporal::PlainDateTime>, temporal::TemporalError>(temporal::diplomat::Ok<std::unique_ptr<temporal::PlainDateTime>>(std::unique_ptr<temporal::PlainDateTime>(temporal::PlainDateTime::FromFFI(result.ok)))) : temporal::diplomat::result<std::unique_ptr<temporal::PlainDateTime>, temporal::TemporalError>(temporal::diplomat::Err<temporal::TemporalError>(temporal::TemporalError::FromFFI(result.err)));
 }
 
-inline temporal::diplomat::result<std::unique_ptr<temporal::PlainDateTime>, temporal::TemporalError> temporal::PlainDateTime::with_time(const temporal::PlainTime* time) const {
+inline temporal::diplomat::result<std::unique_ptr<temporal::PlainDateTime>, temporal::TemporalError> temporal::PlainDateTime::with_time(temporal::diplomat::maybe_null<const temporal::PlainTime*> time) const {
     auto result = temporal::capi::temporal_PlainDateTime_with_time(this->AsFFI(),
         time ? time->AsFFI() : nullptr);
     return result.is_ok ? temporal::diplomat::result<std::unique_ptr<temporal::PlainDateTime>, temporal::TemporalError>(temporal::diplomat::Ok<std::unique_ptr<temporal::PlainDateTime>>(std::unique_ptr<temporal::PlainDateTime>(temporal::PlainDateTime::FromFFI(result.ok)))) : temporal::diplomat::result<std::unique_ptr<temporal::PlainDateTime>, temporal::TemporalError>(temporal::diplomat::Err<temporal::TemporalError>(temporal::TemporalError::FromFFI(result.err)));
