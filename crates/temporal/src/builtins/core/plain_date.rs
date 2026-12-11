@@ -1121,4 +1121,21 @@ mod tests {
         let result = later.since(&earlier, settings).unwrap();
         assert_eq!(result.days(), 1000);
     }
+
+    #[test]
+    fn until_week_near_max_date_islamic() {
+        // Adding 5874 Islamic years as ISO years overshoots +275760 and fails without CalendarDateAdd.
+        let rel = PlainDate::from_str("+270000-01-01[u-ca=islamic-civil]").unwrap();
+        let tgt = PlainDate::from_str("+275700-01-01[u-ca=islamic-civil]").unwrap();
+        let opts = DifferenceSettings {
+            largest_unit: Some(Unit::Year),
+            smallest_unit: Some(Unit::Week),
+            ..Default::default()
+        };
+        let dur = rel.until(&tgt, opts).unwrap();
+        assert_eq!(
+            (dur.years(), dur.months(), dur.weeks(), dur.days()),
+            (5874, 11, 1, 0)
+        );
+    }
 }
