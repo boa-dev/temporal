@@ -196,6 +196,12 @@ fn duration_from_str() {
 }
 
 #[test]
+fn duration_from_str_above_i64_max() {
+    assert!(Duration::from_str("PT18446744073709551615S").is_err());
+    assert!(Duration::from_str("P18446744073709551615D").is_err());
+}
+
+#[test]
 fn duration_max_safe() {
     // From test262 built-ins/Temporal/Duration/prototype/subtract/result-out-of-range-3.js
     assert!(Duration::new(0, 0, 0, 0, 0, 0, 0, 0, 9_007_199_254_740_991_926_258, 0).is_err());
