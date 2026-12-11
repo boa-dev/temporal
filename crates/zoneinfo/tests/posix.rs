@@ -48,4 +48,25 @@ fn posix_string_test() {
         santiago_posix.to_string(),
         Ok("<-04>4<-03>,M9.1.6/24,M4.1.6/24".into())
     );
+
+    // Rules with standard-time AT fields (`2:00s`, `0:00s`): the DST end fires
+    // during DST, so its wall-clock time includes the saving.
+    let sydney_posix = zic.get_posix_time_zone("Australia/Sydney").unwrap();
+    assert_eq!(
+        sydney_posix.to_string(),
+        Ok("AEST-10AEDT,M10.1.0,M4.1.0/3".into())
+    );
+
+    let havana_posix = zic.get_posix_time_zone("America/Havana").unwrap();
+    assert_eq!(
+        havana_posix.to_string(),
+        Ok("CST5CDT,M3.2.0/0,M11.1.0/1".into())
+    );
+
+    // `1:00u` at -02 is -1:00 local.
+    let nuuk_posix = zic.get_posix_time_zone("America/Nuuk").unwrap();
+    assert_eq!(
+        nuuk_posix.to_string(),
+        Ok("<-02>2<-01>,M3.5.0/-1,M10.5.0/0".into())
+    );
 }

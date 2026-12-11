@@ -11,7 +11,7 @@ use crate::{
         next_split, remove_comments, ContextParse, LineParseContext, TryFromStr, ZoneInfoParseError,
     },
     posix::PosixTimeZone,
-    rule::Rules,
+    rule::{Rule, Rules},
     transition::{MergeEligibility, Transition, TransitionAccumulator},
     types::{
         zone::{AbbreviationFormat, RuleIdentifier, UntilDateTime},
@@ -78,6 +78,20 @@ impl ZoneBuildContext {
                 None,
                 false,
             ),
+            ..Default::default()
+        }
+    }
+
+    /// Context for a first zone line governed by rules, which fire from the
+    /// beginning of time.
+    pub(crate) fn from_rules(initial: &LocalTimeRecord, first_year: i32) -> Self {
+        Self {
+            use_start: i64::MIN,
+            use_start_year: first_year,
+            saving: initial.saving,
+            previous_offset: initial.offset,
+            previous_format: initial.designation.clone(),
+            previous_letter: initial.letter.clone(),
             ..Default::default()
         }
     }
@@ -152,16 +166,23 @@ pub struct ZoneEntry {
 }
 
 impl ZoneEntry {
-    /// Creates a `LocalTimeRecord` from a LMT `ZoneEntry`
-    ///
-    /// Note: Calling this on a non-LMT zone line is GIGO
-    pub(crate) fn get_first_local_time_record(&self) -> LocalTimeRecord {
+    /// The `LocalTimeRecord` before the zone's first transition. A line governed
+    /// by rules starts on `initial_rule`.
+    pub(crate) fn get_first_local_time_record(
+        &self,
+        initial_rule: Option<&Rule>,
+    ) -> LocalTimeRecord {
+        let saving = initial_rule.map_or(Time::default(), |rule| rule.save);
+        let letter = initial_rule.and_then(|rule| rule.letter.clone());
+        let offset = self.std_offset.as_secs() + saving.as_secs();
         LocalTimeRecord {
-            offset: self.std_offset.as_secs(),
+            offset,
             // An assumption
-            saving: Time::default(),
-            letter: None,
-            designation: self.format.format(self.std_offset.as_secs(), None, false),
+            saving,
+            designation: self
+                .format
+                .format(offset, letter.as_deref(), saving != Time::default()),
+            letter,
         }
     }
 }
@@ -273,56 +294,78 @@ impl ZoneRecord {
     }
 
     pub(crate) fn compile(&self) -> CompiledTransitions {
-        let mut zone_line_iter = self.entries.iter();
-        let first = zone_line_iter
-            .next()
+        let first = self
+            .entries
+            .first()
             .expect("A well formed zone table must contain one line");
-        let initial_record = first.get_first_local_time_record();
-        let mut context = ZoneBuildContext::new(first);
+        // A first line governed by rules fires them from the beginning of time;
+        // any other first line only provides the initial record.
+        let first_line_rules = match &first.rule {
+            RuleIdentifier::Named(id) => Some(
+                self.associates
+                    .get(id)
+                    .expect("rules must be associated prior to compilation"),
+            ),
+            _ => None,
+        };
+        let (initial_record, mut context) = match first_line_rules {
+            Some(rules) => {
+                let initial_record = first.get_first_local_time_record(Some(rules.initial_rule()));
+                let context = ZoneBuildContext::from_rules(&initial_record, rules.first_year());
+                (initial_record, context)
+            }
+            None => (
+                first.get_first_local_time_record(None),
+                ZoneBuildContext::new(first),
+            ),
+        };
         let mut transitions = TransitionAccumulator::new();
+        let skip_first = usize::from(first_line_rules.is_none());
         // We iterate through the zone lines.
-        for zone_line in zone_line_iter {
+        for (index, zone_line) in self.entries.iter().enumerate().skip(skip_first) {
+            // Per `tz-how-to.hmtl`:
+            //
+            // > One wrinkle, not fully explained in zic.8.txt, is what happens when
+            // > switching to a named rule. To what values should the SAVE and LETTER data be initialized?
+            // >  - If at least one transition has happened, use the SAVE and LETTER
+            // >    data from the most recent.
+            // >  - If switching to a named rule before any transition has happened,
+            // >    assume standard time (SAVE zero), and use the LETTER data from
+            // >    the earliest transition with a SAVE of zero.
+            //
+            // Zone-line boundary: always emit; the merge step decides whether it
+            // survives. The first line starts at the beginning of time, so it has none.
+            let boundary = (index > 0).then(|| {
+                let ZoneLineBoundary {
+                    transition,
+                    eligibility,
+                } = self.handle_zone_line_transition(zone_line, &mut context);
+                let at_time = transition.at_time;
+                transitions.insert(transition, eligibility);
+                context.update_previous_transition(zone_line, transitions.last());
+                (at_time, eligibility)
+            });
+
+            // If the zone line is a steady state, i.e. it has no named Rule, we can
+            // move on early.
+            let RuleIdentifier::Named(rule_identifier) = &zone_line.rule else {
+                // We need to update our context with current information.
+                context.update_for_zone_entry(zone_line, transitions.last());
+                continue;
+            };
+
+            let rules = self
+                .associates
+                .get(rule_identifier)
+                .expect("rules must be associated prior to compilation");
+
             // We iterate through the continuation lines. The final continuation
             // line will not have an UntilDateTime value.
-            // Check if we are on a continutation line
             if let Some(until_date) = zone_line.date {
                 // We need to compute a range of timestamps that are in
                 // the range of use_start..until_datetime. Where use_start
                 // is the first transition and until_datetime is the first
                 // transition time for the next line.
-
-                // First, compute the initial transition.
-                //
-                // NOTE: This will have differing behavior depending on pre-existing transitions
-                //
-                // Per `tz-how-to.hmtl`:
-                //
-                // > One wrinkle, not fully explained in zic.8.txt, is what happens when
-                // > switching to a named rule. To what values should the SAVE and LETTER data be initialized?
-                // >  - If at least one transition has happened, use the SAVE and LETTER
-                // >    data from the most recent.
-                // >  - If switching to a named rule before any transition has happened,
-                // >    assume standard time (SAVE zero), and use the LETTER data from
-                // >    the earliest transition with a SAVE of zero.
-                // Add the initial_transition for this line.
-                // Zone-line boundary: always emit; the merge step decides
-                // whether it survives.
-                let boundary = self.handle_zone_line_transition(zone_line, &mut context);
-                transitions.insert(boundary.transition, boundary.eligibility);
-                context.update_previous_transition(zone_line, transitions.last());
-
-                // If the zone line is a steady state, i.e. it has no named Rule, we can
-                // move on early.
-                let RuleIdentifier::Named(rule_identifier) = &zone_line.rule else {
-                    // We need to update our context with current information.
-                    context.update_for_zone_entry(zone_line, transitions.last());
-                    continue;
-                };
-
-                let rules = self
-                    .associates
-                    .get(rule_identifier)
-                    .expect("rules must be associated prior to compilation");
 
                 // We've calculated our first transition, so now we need to determine
                 // the range of years we are operating in. Why years? Because a Rule's
@@ -411,31 +454,8 @@ impl ZoneRecord {
             } else {
                 // We have entered into a continuation line that does not have
                 // an UNTIL datetime
-                //
-                // There are two primary tasks:
-                //
-                // 1. Compute the final transition from the previous UNTIL datetime.
-                let boundary = self.handle_zone_line_transition(zone_line, &mut context);
-                let boundary_is_rule_firing = boundary.eligibility == MergeEligibility::Pinned;
-                transitions.insert(boundary.transition, boundary.eligibility);
-                context.update_previous_transition(zone_line, transitions.last());
-
-                // If the zone line is a steady state, i.e. it has no named Rule, we can
-                // move on early.
-                let RuleIdentifier::Named(rule_identifier) = &zone_line.rule else {
-                    // We need to update our context with current information.
-                    context.update_for_zone_entry(zone_line, transitions.last());
-                    continue;
-                };
-
-                // Get the rules being used.
-                //
-                // NOTE: This will panic if the zonetable has not been associated with
-                // its rules.
-                let rules = self
-                    .associates
-                    .get(rule_identifier)
-                    .expect("rules must be associated prior to compilation");
+                let boundary_is_rule_firing = boundary
+                    .is_some_and(|(_, eligibility)| eligibility == MergeEligibility::Pinned);
 
                 // Find the last applicable rules. That represents the final POSIX time zone
                 let last_rules = rules.get_last_rules();
@@ -531,6 +551,15 @@ impl ZoneRecord {
                             }
                         }
                     }
+                }
+
+                // RFC 9636 §3.3: if no rule fires after the final line's boundary,
+                // keep it so the footer starts there (America/Ojinaga, 2022-11-30).
+                let last_is_boundary = boundary.is_some_and(|(boundary_time, _)| {
+                    transitions.last().map(|t| t.at_time) == Some(boundary_time)
+                });
+                if last_is_boundary {
+                    transitions.pin_last();
                 }
             }
         }
@@ -692,16 +721,10 @@ impl ZoneRecord {
                     // This is especially important in this scenario. If we are able to find
                     // a last active rule, then we use data from that rule. If not, we assume
                     // a SAVE of zero and search for an intial transition letter.
-                    let (savings, letter, dst) =
-                        if let Some(rule) = rules.search_last_active_rule(context.use_start) {
-                            (rule.save, rule.letter.clone(), rule.is_dst())
-                        } else {
-                            (
-                                Time::default(),
-                                rules.find_initial_transition_letter(),
-                                false,
-                            )
-                        };
+                    let rule = rules
+                        .search_last_active_rule(context.use_start)
+                        .unwrap_or_else(|| rules.initial_rule());
+                    let (savings, letter, dst) = (rule.save, rule.letter.clone(), rule.is_dst());
                     let offset = zone_line.std_offset.as_secs() + savings.as_secs();
                     let format = zone_line.format.format(offset, letter.as_deref(), false);
                     let transition = Transition {
@@ -882,6 +905,86 @@ mod tests {
                 minute: 50,
                 second: 36,
             }
+        );
+    }
+
+    // `CST6CDT` from tzdata's `backward` (since 2026d): a single zone line
+    // whose rules fire from the beginning of time.
+    const CST6CDT: &str = r#"Rule	USback	1918	1919	-	Mar	lastSun	2:00	1:00	D
+Rule	USback	1918	1919	-	Oct	lastSun	2:00	0	S
+Rule	USback	1942	only	-	Feb	9	2:00	1:00	D
+Rule	USback	1945	only	-	Aug	14	23:00u	1:00	D
+Rule	USback	1945	only	-	Sep	30	2:00	0	S
+Rule	USback	1967	2006	-	Oct	lastSun	2:00	0	S
+Rule	USback	1967	1973	-	Apr	lastSun	2:00	1:00	D
+Rule	USback	1974	only	-	Jan	6	2:00	1:00	D
+Rule	USback	1975	only	-	Feb	lastSun	2:00	1:00	D
+Rule	USback	1976	1986	-	Apr	lastSun	2:00	1:00	D
+Rule	USback	1987	2006	-	Apr	Sun>=1	2:00	1:00	D
+Rule	USback	2007	max	-	Mar	Sun>=8	2:00	1:00	D
+Rule	USback	2007	max	-	Nov	Sun>=1	2:00	0	S
+Zone	CST6CDT		 -6:00	USback	C%sT"#;
+
+    // `America/Ojinaga`'s last lines, simplified to current US rules: a `CST`
+    // line ends 2022-11-30, after US DST has already ended that year.
+    const OJINAGA_TAIL: &str = r#"Rule	US	2007	max	-	Mar	Sun>=8	2:00	1:00	D
+Rule	US	2007	max	-	Nov	Sun>=1	2:00	0	S
+Zone America/Ojinaga	-7:00	US	M%sT	2022 Oct 30  2:00
+			-6:00	-	CST	2022 Nov 30  0:00
+			-6:00	US	C%sT"#;
+
+    fn compile(src: &str, identifier: &str) -> crate::compiler::CompiledTransitions {
+        let data = crate::ZoneInfoData::from_zoneinfo_file(src).unwrap();
+        crate::ZoneInfoCompiler::new(data).build_zone(identifier)
+    }
+
+    #[test]
+    fn rule_based_first_line_fires_its_rules() {
+        let compiled = compile(CST6CDT, "CST6CDT");
+        assert_eq!(compiled.initial_record.designation, "CST");
+
+        let transitions: alloc::vec::Vec<_> = compiled.transitions.iter().collect();
+        // 1918-03-31 02:00 CST
+        assert_eq!(transitions[0].at_time, -1_633_276_800);
+        assert_eq!((transitions[0].offset, transitions[0].dst), (-18_000, true));
+        assert_eq!(transitions[0].format, "CDT");
+
+        // Federal rules had no DST in 1950, unlike Chicago's local rules.
+        let mid_1950 = -615_211_200; // 1950-07-01 12:00 UTC
+        let in_effect = transitions.iter().rfind(|t| t.at_time <= mid_1950).unwrap();
+        assert_eq!(
+            (in_effect.offset, in_effect.format.as_str()),
+            (-21_600, "CST")
+        );
+    }
+
+    #[test]
+    fn final_line_boundary_anchors_the_footer() {
+        let compiled = compile(OJINAGA_TAIL, "America/Ojinaga");
+        // Without this no-op boundary the footer would start at 2022-10-30 and
+        // put the zone on CDT until 2022-11-06.
+        let last = compiled.transitions.iter().last().unwrap();
+        assert_eq!(last.at_time, 1_669_788_000); // 2022-11-30 00:00 CST
+        assert_eq!((last.offset, last.dst), (-21_600, false));
+    }
+
+    #[test]
+    fn dst_only_rules_match_zic() {
+        // zic: EDT all along, footer "XXX3EDT4,0/0,J365/23".
+        let src =
+            "Rule\tX\t2000\tmax\t-\tMar\tSun>=8\t2:00\t1:00\tD\nZone\tTest/NoSave0\t-5:00\tX\tE%sT";
+        let compiled = compile(src, "Test/NoSave0");
+        assert_eq!(
+            (
+                compiled.initial_record.offset,
+                compiled.initial_record.designation.as_str()
+            ),
+            (-14_400, "EDT")
+        );
+        assert!(compiled.transitions.is_empty());
+        assert_eq!(
+            compiled.posix_time_zone.to_string(),
+            Ok("XXX3EDT4,0/0,J365/23".into())
         );
     }
 }
