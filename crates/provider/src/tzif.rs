@@ -219,14 +219,8 @@ impl Tzif {
         &self,
         utc_epoch: i128,
     ) -> TimeZoneProviderResult<UtcOffsetSeconds> {
-        let mut seconds = (utc_epoch / NS_IN_S) as i64;
-        // The rounding is inexact. Transitions are only at second
-        // boundaries, so the offset at N s is the same as the offset at N.001,
-        // but the offset at -Ns is not the same as the offset at -N.001,
-        // the latter matches -N - 1 s instead.
-        if seconds < 0 && utc_epoch % NS_IN_S != 0 {
-            seconds -= 1;
-        }
+        // Transitions are on whole seconds; floor so that -1 ns falls in second -1, not 0.
+        let seconds = utc_epoch.div_euclid(NS_IN_S) as i64;
         self.get(&Seconds(seconds)).map(|t| t.offset)
     }
 
@@ -592,20 +586,8 @@ impl Tzif {
         local_datetime: IsoDateTime,
     ) -> TimeZoneProviderResult<CandidateEpochNanoseconds> {
         let epoch_nanos = (local_datetime).as_nanoseconds();
-        let mut seconds = (epoch_nanos.0 / NS_IN_S) as i64;
-
-        // We just rounded our ns value to seconds.
-        // This is fine for positive ns: timezones do not transition at sub-second offsets,
-        // so the offset at N seconds is always the offset at N.0001 seconds.
-        //
-        // However, for negative epochs, the offset at -N seconds might be different
-        // from that at -N.001 seconds. Instead, we calculate the offset at (-N-1) seconds.
-        if seconds < 0 {
-            let remainder = epoch_nanos.0 % NS_IN_S;
-            if remainder != 0 {
-                seconds -= 1;
-            }
-        }
+        // Transitions are on whole seconds; floor so that -1 ns falls in second -1, not 0.
+        let seconds = epoch_nanos.0.div_euclid(NS_IN_S) as i64;
 
         let local_time_record_result = self.v2_estimate_tz_pair(&Seconds(seconds))?;
         let result = match local_time_record_result {
@@ -1818,5 +1800,63 @@ mod tests {
             nanosecond: 0,
         };
         run_disambiguation_logic(before, after, "Australia/Sydney", 39_600, 36_000, &provider);
+    }
+
+    #[test]
+    fn sub_second_before_epoch_floors_to_previous_second() {
+        use alloc::vec;
+        use tzif::data::tzif::{DataBlock, LocalTimeTypeRecord, TzifHeader};
+
+        // One transition at epoch second 0: UTC+0 -> UTC+1.
+        let header = TzifHeader {
+            version: 2,
+            isutcnt: 0,
+            isstdcnt: 0,
+            leapcnt: 0,
+            timecnt: 1,
+            typecnt: 2,
+            charcnt: 0,
+        };
+        let utoff = |s| LocalTimeTypeRecord {
+            utoff: Seconds(s),
+            ..Default::default()
+        };
+        let tzif = Tzif {
+            header1: header,
+            data_block1: DataBlock::default(),
+            header2: Some(header),
+            data_block2: Some(DataBlock {
+                transition_times: vec![Seconds(0)],
+                transition_types: vec![1],
+                local_time_type_records: vec![utoff(0), utoff(3600)],
+                ..Default::default()
+            }),
+            footer: None,
+        };
+
+        let offset = |ns| {
+            tzif.transition_nanoseconds_for_utc_epoch_nanoseconds(ns)
+                .unwrap()
+                .0
+        };
+        assert_eq!(offset(-1), 0);
+        assert_eq!(offset(0), 3600);
+
+        // Local 1969-12-31T23:59:59.999999999 precedes the [0 s, 3600 s) gap.
+        let local = IsoDateTime {
+            year: 1969,
+            month: 12,
+            day: 31,
+            hour: 23,
+            minute: 59,
+            second: 59,
+            millisecond: 999,
+            microsecond: 999,
+            nanosecond: 999,
+        };
+        let candidates = tzif
+            .candidate_nanoseconds_for_local_epoch_nanoseconds(local)
+            .unwrap();
+        assert_eq!(candidates.len(), 1);
     }
 }
