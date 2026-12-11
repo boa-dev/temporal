@@ -757,6 +757,8 @@ impl ZonedDateTime {
         }
         let overflow = overflow.unwrap_or_default();
         let disambiguation = disambiguation.unwrap_or_default();
+        // 21. Let offset be ? GetTemporalOffsetOption(resolvedOptions, prefer).
+        // https://tc39.es/proposal-temporal/#sec-temporal.zoneddatetime.prototype.with
         let offset_option = offset_option.unwrap_or(OffsetDisambiguation::Prefer);
         // 8. Let isoDateTime be GetISODateTimeFor(timeZone, epochNs).
         let iso_date_time = self.get_iso_datetime();
