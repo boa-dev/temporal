@@ -38,7 +38,8 @@ num-traits = { version = "0.2.19", default-features = false }
 iana-time-zone = "0.1.64"
 log = "0.4.28"
 tzif = "0.4.0"
-jiff-tzdb = "0.1.4"
+# Exact pin: must embed the tzdata release pinned in zoneinfo.toml (0.1.9 = 2026e).
+jiff-tzdb = "=0.1.9"
 combine = "4.6.7"
 web-time = "1.1.0"
 
