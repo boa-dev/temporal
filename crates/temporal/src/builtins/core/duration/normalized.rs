@@ -7,7 +7,7 @@ use timezone_provider::epoch_nanoseconds::EpochNanoseconds;
 
 use crate::{
     builtins::{
-        core::{time_zone::TimeZone, PlainDate, PlainDateTime},
+        core::{time_zone::TimeZone, PlainDateTime},
         duration::TWO_POWER_FIFTY_THREE,
     },
     iso::{IsoDate, IsoDateTime},
@@ -572,72 +572,40 @@ impl InternalDurationRecord {
             }
             // 3. Else if unit is "week", then
             Unit::Week => {
-                // TODO: Reconcile potential overflow on years as i32. `ValidateDuration`
-                // requires years, months, weeks to be abs(x) <= 2^32.
-                //
-                // Do we even care? This needs tests, but even a truncated i32::MAX is still
-                // FAR TOO LARGE for adding to a duration and will throw at steps c-d. This
-                // is only really an issue, because we are trying to optimize out floating
-                // points, but it may really show that a Duration's max range is very very
-                // very big. Too big. To be tested and determined.
-                //
-                // In other words, our year range is roughly +/- 280_000? Let's add 2^32 to
-                // that. It won't overflow, right?
+                // a. Let yearsMonths be ! AdjustDateDurationRecord(duration.[[Date]], 0, 0).
+                let years_months = self.date().adjust(0, Some(0), None)?;
 
-                // a. Let isoResult1 be BalanceISODate(dateTime.[[Year]] + duration.[[Years]],
-                // dateTime.[[Month]] + duration.[[Months]], dateTime.[[Day]]).
-                let iso_one = IsoDate::try_balance(
-                    dt.iso_year() + self.date().years as i32,
-                    i32::from(dt.iso_month()) + self.date().months as i32,
-                    i64::from(dt.iso_day()),
+                // b. Let weeksStart be ? CalendarDateAdd(calendar, isoDateTime.[[ISODate]], yearsMonths, constrain).
+                let weeks_start =
+                    dt.calendar()
+                        .date_add(&dt.iso.date, &years_months, Overflow::Constrain)?;
+
+                // c. Let weeksEnd be AddDaysToISODate(weeksStart, duration.[[Date]].[[Days]]).
+                let weeks_end = IsoDate::try_balance(
+                    weeks_start.iso_year(),
+                    i32::from(weeks_start.iso_month()),
+                    i64::from(weeks_start.iso_day()) + self.date().days,
                 )?;
 
-                // b. Let isoResult2 be BalanceISODate(dateTime.[[Year]] + duration.[[Years]], dateTime.[[Month]] +
-                // duration.[[Months]], dateTime.[[Day]] + duration.[[Days]]).
-                let iso_two = IsoDate::try_balance(
-                    dt.iso_year() + self.date().years as i32,
-                    i32::from(dt.iso_month()) + self.date().months as i32,
-                    i64::from(dt.iso_day()) + self.date().days,
-                )?;
+                // d. Let untilResult be CalendarDateUntil(calendar, weeksStart, weeksEnd, week).
+                let until_result =
+                    dt.calendar()
+                        .date_until(&weeks_start.iso, &weeks_end, Unit::Week)?;
 
-                // c. Let weeksStart be ! CreateTemporalDate(isoResult1.[[Year]], isoResult1.[[Month]], isoResult1.[[Day]],
-                // calendarRec.[[Receiver]]).
-                let weeks_start = PlainDate::try_new(
-                    iso_one.year,
-                    iso_one.month,
-                    iso_one.day,
-                    dt.calendar().clone(),
-                )?;
-
-                // d. Let weeksEnd be ! CreateTemporalDate(isoResult2.[[Year]], isoResult2.[[Month]], isoResult2.[[Day]],
-                // calendarRec.[[Receiver]]).
-                let weeks_end = PlainDate::try_new(
-                    iso_two.year,
-                    iso_two.month,
-                    iso_two.day,
-                    dt.calendar().clone(),
-                )?;
-
-                // e. Let untilOptions be OrdinaryObjectCreate(null).
-                // f. Perform ! CreateDataPropertyOrThrow(untilOptions, "largestUnit", "week").
-                // g. Let untilResult be ? DifferenceDate(calendarRec, weeksStart, weeksEnd, untilOptions).
-
-                let until_result = weeks_start.internal_diff_date(&weeks_end, Unit::Week)?;
-
-                // h. Let weeks be RoundNumberToIncrement(duration.[[Weeks]] + untilResult.[[Weeks]], increment, "trunc").
+                // e. Let weeks be RoundNumberToIncrement(duration.[[Date]].[[Weeks]] + untilResult.[[Weeks]], increment, trunc).
                 let weeks = IncrementRounder::from_signed_num(
                     self.date().weeks + until_result.weeks(),
                     options.increment.as_extended_increment(),
                 )?
                 .round(RoundingMode::Trunc);
 
-                // i. Let r1 be weeks.
+                // f. Let r1 be weeks.
                 let r1 = weeks;
-                // j. Let r2 be weeks + increment × sign.
+                // g. Let r2 be weeks + increment × sign.
                 let r2 = weeks
                     + i128::from(options.increment.get()) * i128::from(sign.as_sign_multiplier());
-                // k. Let startDuration be ? CreateNormalizedDurationRecord(duration.[[Years]], duration.[[Months]], r1, 0, ZeroTimeDuration()).
-                // l. Let endDuration be ? CreateNormalizedDurationRecord(duration.[[Years]], duration.[[Months]], r2, 0, ZeroTimeDuration()).
+                // h. Let startDateDuration be ? AdjustDateDurationRecord(duration.[[Date]], 0, r1).
+                // i. Let endDateDuration be ? AdjustDateDurationRecord(duration.[[Date]], 0, r2).
                 (
                     r1,
                     r2,
