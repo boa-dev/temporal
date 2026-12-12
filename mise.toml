@@ -4,7 +4,7 @@ rust = "stable"
 # Cargo tools used in CI / development
 "cargo:cargo-workspaces" = "latest"   # cargo ws exec (lint job)
 "cargo:cargo-all-features" = "latest" # cargo test-all-features (feature-test job)
-"cargo:diplomat-tool" = "0.16.0"      # FFI bindings codegen (matches workspace dep)
+"cargo:diplomat-tool" = "0.17.0"      # FFI bindings codegen (matches workspace dep)
 
 # Runs scripts/*.nu in the tz:fetch and zoneinfo:test tasks
 "aqua:nushell/nushell" = "0.116.1"

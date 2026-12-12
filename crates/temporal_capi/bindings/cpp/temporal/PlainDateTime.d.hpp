@@ -70,7 +70,7 @@ public:
 
   inline temporal::diplomat::result<std::unique_ptr<temporal::PlainDateTime>, temporal::TemporalError> with(temporal::PartialDateTime partial, std::optional<temporal::ArithmeticOverflow> overflow) const;
 
-  inline temporal::diplomat::result<std::unique_ptr<temporal::PlainDateTime>, temporal::TemporalError> with_time(const temporal::PlainTime* time) const;
+  inline temporal::diplomat::result<std::unique_ptr<temporal::PlainDateTime>, temporal::TemporalError> with_time(temporal::diplomat::maybe_null<const temporal::PlainTime*> time) const;
 
   inline std::unique_ptr<temporal::PlainDateTime> with_calendar(temporal::AnyCalendarKind calendar) const;
 

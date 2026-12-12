@@ -33,8 +33,8 @@ namespace capi {
 
 namespace temporal {
 struct RelativeTo {
-    const temporal::PlainDate* date;
-    const temporal::ZonedDateTime* zoned;
+    temporal::diplomat::maybe_null<const temporal::PlainDate*> date;
+    temporal::diplomat::maybe_null<const temporal::ZonedDateTime*> zoned;
 
     inline temporal::capi::RelativeTo AsFFI() const;
     inline static temporal::RelativeTo FromFFI(temporal::capi::RelativeTo c_struct);

@@ -443,17 +443,17 @@ inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temp
     return result.is_ok ? temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError>(temporal::diplomat::Ok<std::unique_ptr<temporal::ZonedDateTime>>(std::unique_ptr<temporal::ZonedDateTime>(temporal::ZonedDateTime::FromFFI(result.ok)))) : temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError>(temporal::diplomat::Err<temporal::TemporalError>(temporal::TemporalError::FromFFI(result.err)));
 }
 
-inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> temporal::ZonedDateTime::get_time_zone_transition(temporal::TransitionDirection direction) const {
+inline temporal::diplomat::result<temporal::diplomat::maybe_null<std::unique_ptr<temporal::ZonedDateTime>>, temporal::TemporalError> temporal::ZonedDateTime::get_time_zone_transition(temporal::TransitionDirection direction) const {
     auto result = temporal::capi::temporal_ZonedDateTime_get_time_zone_transition(this->AsFFI(),
         direction.AsFFI());
-    return result.is_ok ? temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError>(temporal::diplomat::Ok<std::unique_ptr<temporal::ZonedDateTime>>(std::unique_ptr<temporal::ZonedDateTime>(temporal::ZonedDateTime::FromFFI(result.ok)))) : temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError>(temporal::diplomat::Err<temporal::TemporalError>(temporal::TemporalError::FromFFI(result.err)));
+    return result.is_ok ? temporal::diplomat::result<temporal::diplomat::maybe_null<std::unique_ptr<temporal::ZonedDateTime>>, temporal::TemporalError>(temporal::diplomat::Ok<temporal::diplomat::maybe_null<std::unique_ptr<temporal::ZonedDateTime>>>(std::unique_ptr<temporal::ZonedDateTime>(temporal::ZonedDateTime::FromFFI(result.ok)))) : temporal::diplomat::result<temporal::diplomat::maybe_null<std::unique_ptr<temporal::ZonedDateTime>>, temporal::TemporalError>(temporal::diplomat::Err<temporal::TemporalError>(temporal::TemporalError::FromFFI(result.err)));
 }
 
-inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> temporal::ZonedDateTime::get_time_zone_transition_with_provider(temporal::TransitionDirection direction, const temporal::Provider& p) const {
+inline temporal::diplomat::result<temporal::diplomat::maybe_null<std::unique_ptr<temporal::ZonedDateTime>>, temporal::TemporalError> temporal::ZonedDateTime::get_time_zone_transition_with_provider(temporal::TransitionDirection direction, const temporal::Provider& p) const {
     auto result = temporal::capi::temporal_ZonedDateTime_get_time_zone_transition_with_provider(this->AsFFI(),
         direction.AsFFI(),
         p.AsFFI());
-    return result.is_ok ? temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError>(temporal::diplomat::Ok<std::unique_ptr<temporal::ZonedDateTime>>(std::unique_ptr<temporal::ZonedDateTime>(temporal::ZonedDateTime::FromFFI(result.ok)))) : temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError>(temporal::diplomat::Err<temporal::TemporalError>(temporal::TemporalError::FromFFI(result.err)));
+    return result.is_ok ? temporal::diplomat::result<temporal::diplomat::maybe_null<std::unique_ptr<temporal::ZonedDateTime>>, temporal::TemporalError>(temporal::diplomat::Ok<temporal::diplomat::maybe_null<std::unique_ptr<temporal::ZonedDateTime>>>(std::unique_ptr<temporal::ZonedDateTime>(temporal::ZonedDateTime::FromFFI(result.ok)))) : temporal::diplomat::result<temporal::diplomat::maybe_null<std::unique_ptr<temporal::ZonedDateTime>>, temporal::TemporalError>(temporal::diplomat::Err<temporal::TemporalError>(temporal::TemporalError::FromFFI(result.err)));
 }
 
 inline temporal::diplomat::result<double, temporal::TemporalError> temporal::ZonedDateTime::hours_in_day() const {
@@ -536,13 +536,13 @@ inline std::unique_ptr<temporal::ZonedDateTime> temporal::ZonedDateTime::with_ca
     return std::unique_ptr<temporal::ZonedDateTime>(temporal::ZonedDateTime::FromFFI(result));
 }
 
-inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> temporal::ZonedDateTime::with_plain_time(const temporal::PlainTime* time) const {
+inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> temporal::ZonedDateTime::with_plain_time(temporal::diplomat::maybe_null<const temporal::PlainTime*> time) const {
     auto result = temporal::capi::temporal_ZonedDateTime_with_plain_time(this->AsFFI(),
         time ? time->AsFFI() : nullptr);
     return result.is_ok ? temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError>(temporal::diplomat::Ok<std::unique_ptr<temporal::ZonedDateTime>>(std::unique_ptr<temporal::ZonedDateTime>(temporal::ZonedDateTime::FromFFI(result.ok)))) : temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError>(temporal::diplomat::Err<temporal::TemporalError>(temporal::TemporalError::FromFFI(result.err)));
 }
 
-inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> temporal::ZonedDateTime::with_plain_time_and_provider(const temporal::PlainTime* time, const temporal::Provider& p) const {
+inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> temporal::ZonedDateTime::with_plain_time_and_provider(temporal::diplomat::maybe_null<const temporal::PlainTime*> time, const temporal::Provider& p) const {
     auto result = temporal::capi::temporal_ZonedDateTime_with_plain_time_and_provider(this->AsFFI(),
         time ? time->AsFFI() : nullptr,
         p.AsFFI());
