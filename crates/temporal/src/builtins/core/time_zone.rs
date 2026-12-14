@@ -243,12 +243,7 @@ impl TimeZone {
         src: &[T::CodeUnit],
         provider: &(impl TimeZoneProvider + ?Sized),
     ) -> TemporalResult<Self> {
-        if let Ok(timezone) = Self::try_from_identifier_encoded::<T>(src, provider) {
-            return Ok(timezone);
-        }
-        TemporalParser::<T>::from_encoded(src)
-            .parse_time_zone_with_provider(provider)
-            .ok_or_else(|| TemporalError::range().with_message("Not a valid time zone string"))
+        TemporalParser::<T>::from_encoded(src).parse_time_zone_with_provider(provider)
     }
 
     #[cfg(feature = "compiled_data")]
@@ -659,6 +654,53 @@ mod tests {
             assert_eq!(
                 TimeZone::try_from_str(src),
                 TimeZone::try_from_utf16(&utf16)
+            );
+        }
+    }
+
+    #[test]
+    #[cfg(feature = "compiled_data")]
+    fn nonexistent_iana_identifier_not_reparsed_as_time() {
+        use crate::parsers::{TemporalParser, Utf16, Utf8};
+
+        for src in [
+            "T0959-1918",
+            "t0959-1918",
+            "T09+01",
+            "T095900.123-0500",
+            "T1200Z",
+        ] {
+            let utf16: alloc::vec::Vec<u16> = src.encode_utf16().collect();
+            assert!(TimeZone::try_from_str(src).is_err(), "{src}");
+            assert!(TimeZone::try_from_utf16(&utf16).is_err(), "{src}");
+            assert!(
+                TemporalParser::<Utf8>::from_utf8(src.as_bytes())
+                    .parse_time_zone()
+                    .is_err(),
+                "{src}"
+            );
+            assert!(
+                TemporalParser::<Utf16>::from_utf16(&utf16)
+                    .parse_time_zone()
+                    .is_err(),
+                "{src}"
+            );
+        }
+
+        for src in ["T09:59-19:18", "0959-1918", "2020-01-01T09:59-19:18"] {
+            let utf16: alloc::vec::Vec<u16> = src.encode_utf16().collect();
+            assert_eq!(
+                TimeZone::try_from_str(src).unwrap().identifier().unwrap(),
+                "-19:18",
+                "{src}"
+            );
+            assert_eq!(
+                TimeZone::try_from_utf16(&utf16)
+                    .unwrap()
+                    .identifier()
+                    .unwrap(),
+                "-19:18",
+                "{src}"
             );
         }
     }
