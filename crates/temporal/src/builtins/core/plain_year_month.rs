@@ -830,7 +830,7 @@ mod tests {
             2021,
             1,
             None,
-            Calendar::from_str("islamic").unwrap(),
+            Calendar::from_str("islamic-civil").unwrap(),
             Overflow::Reject,
         )
         .unwrap();

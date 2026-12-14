@@ -1096,7 +1096,6 @@ fn calendar_kind<T: TemporalEncoding>(
         return Ok(AnyCalendarKind::Iso);
     };
     let ascii = T::ascii_identifier(calendar)?;
-    // HijriSimulatedMecca parses fine here; Calendar::new turns it into ISO.
     Calendar::try_kind_from_utf8(&ascii)
 }
 
