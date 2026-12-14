@@ -859,6 +859,12 @@ fn parse_ixdtf<T: TemporalEncoding>(
         );
     }
 
+    // `AnnotatedTime` uses `DateTimeUTCOffset[~Z]?`, so a `Z` UTC designator is never valid.
+    if variant == ParseVariant::Time && record.offset == Some(UtcOffsetRecordOrZ::Z) {
+        return Err(TemporalError::range()
+            .with_message("UTC designator is not valid for plain date/time parsing."));
+    }
+
     // Temporal requires parsed dates to be checked for validity at parse time
     // https://tc39.es/proposal-temporal/#sec-temporal-iso8601grammar-static-semantics-early-errors
     // https://tc39.es/proposal-temporal/#sec-temporal-iso8601grammar-static-semantics-isvaliddate
@@ -1654,5 +1660,43 @@ mod utf16_tests {
                 "{s}"
             );
         }
+    }
+
+    #[test]
+    fn annotated_time_rejects_utc_designator_in_calendar_parsing() {
+        use super::TemporalParser;
+
+        for s in ["12:00Z[u-ca=hebrew]", "T12:00Z[u-ca=hebrew]", "T1200Z"] {
+            let wide = utf16(s);
+            assert!(
+                TemporalParser::<Utf8>::from_utf8(s.as_bytes())
+                    .parse_calendar()
+                    .is_err(),
+                "{s}"
+            );
+            assert!(
+                TemporalParser::<Utf16>::from_utf16(&wide)
+                    .parse_calendar()
+                    .is_err(),
+                "{s}"
+            );
+        }
+
+        let valid = "2020-01-01T12:00Z[u-ca=hebrew]";
+        let wide = utf16(valid);
+        assert_eq!(
+            TemporalParser::<Utf8>::from_utf8(valid.as_bytes())
+                .parse_calendar()
+                .unwrap()
+                .identifier(),
+            "hebrew"
+        );
+        assert_eq!(
+            TemporalParser::<Utf16>::from_utf16(&wide)
+                .parse_calendar()
+                .unwrap()
+                .identifier(),
+            "hebrew"
+        );
     }
 }

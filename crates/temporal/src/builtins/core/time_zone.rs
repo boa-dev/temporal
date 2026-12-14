@@ -707,6 +707,42 @@ mod tests {
 
     #[test]
     #[cfg(feature = "compiled_data")]
+    fn annotated_time_rejects_utc_designator_in_time_zone_parsing() {
+        for src in [
+            "12:00Z",
+            "T12:00Z",
+            "12:00Z[UTC]",
+            "T12:00Z[America/New_York]",
+        ] {
+            let utf16: alloc::vec::Vec<u16> = src.encode_utf16().collect();
+            assert!(TimeZone::try_from_str(src).is_err(), "{src}");
+            assert!(TimeZone::try_from_utf16(&utf16).is_err(), "{src}");
+        }
+
+        for (src, expected) in [
+            ("2020-01-01T12:00Z", "UTC"),
+            ("2020-01-01T12:00Z[America/New_York]", "America/New_York"),
+            ("T12:00+02:00", "+02:00"),
+        ] {
+            let utf16: alloc::vec::Vec<u16> = src.encode_utf16().collect();
+            assert_eq!(
+                TimeZone::try_from_str(src).unwrap().identifier().unwrap(),
+                expected,
+                "{src}"
+            );
+            assert_eq!(
+                TimeZone::try_from_utf16(&utf16)
+                    .unwrap()
+                    .identifier()
+                    .unwrap(),
+                expected,
+                "{src}"
+            );
+        }
+    }
+
+    #[test]
+    #[cfg(feature = "compiled_data")]
     fn canonicalize_equals() {
         let calcutta = TimeZone::try_from_identifier_str("Asia/Calcutta").unwrap();
         let kolkata = TimeZone::try_from_identifier_str("Asia/Kolkata").unwrap();
