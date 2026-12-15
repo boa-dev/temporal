@@ -798,7 +798,19 @@ fn parse_ixdtf<T: TemporalEncoding>(
         ParseVariant::Time => parser.parse_time_with_annotation_handler(handler),
     }?;
 
-    // The ixdtf crate allows arbitrary precision for offsets, but Temporal only allows 9
+    // The ixdtf crate allows arbitrary precision for time and offset fractions,
+    // but Temporal's `TemporalDecimalFraction` grammar only allows 1 to 9 digits.
+    if let Some(TimeRecord {
+        fraction: Some(fraction),
+        ..
+    }) = record.time
+    {
+        if fraction.to_nanoseconds().is_none() {
+            return Err(
+                TemporalError::range().with_enum(ErrorMessage::FractionalTimeMoreThanNineDigits)
+            );
+        }
+    }
     if let Some(UtcOffsetRecordOrZ::Offset(UtcOffsetRecord::FullPrecisionOffset(
         FullPrecisionOffset {
             fraction: Some(fraction),
@@ -1584,5 +1596,54 @@ mod utf16_tests {
         let wide = utf16(s);
         assert!(parse_date_time_record::<Utf8>(s.as_bytes()).is_err());
         assert!(parse_date_time_record::<Utf16>(&wide).is_err());
+    }
+
+    #[test]
+    fn calendar_parsing_rejects_fractional_seconds_exceeding_nine_digits() {
+        use super::TemporalParser;
+
+        for s in [
+            "1970-01-01T00:00:00.1234567891[u-ca=hebrew]",
+            "1970-01-01T00:00:00.1234567890",
+            "00:00:00.1234567891[u-ca=hebrew]",
+            "1970-01-01T00:00:00,1234567891[u-ca=hebrew]",
+        ] {
+            let wide = utf16(s);
+            assert!(
+                TemporalParser::<Utf8>::from_utf8(s.as_bytes())
+                    .parse_calendar()
+                    .is_err(),
+                "{s}"
+            );
+            assert!(
+                TemporalParser::<Utf16>::from_utf16(&wide)
+                    .parse_calendar()
+                    .is_err(),
+                "{s}"
+            );
+        }
+
+        for s in [
+            "1970-01-01T00:00:00.123456789[u-ca=hebrew]",
+            "00:00:00.123456789[u-ca=hebrew]",
+        ] {
+            let wide = utf16(s);
+            assert_eq!(
+                TemporalParser::<Utf8>::from_utf8(s.as_bytes())
+                    .parse_calendar()
+                    .unwrap()
+                    .identifier(),
+                "hebrew",
+                "{s}"
+            );
+            assert_eq!(
+                TemporalParser::<Utf16>::from_utf16(&wide)
+                    .parse_calendar()
+                    .unwrap()
+                    .identifier(),
+                "hebrew",
+                "{s}"
+            );
+        }
     }
 }
