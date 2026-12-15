@@ -27,10 +27,16 @@ icu_calendar.workspace = true
 icu_locale_core.workspace = true
 writeable.workspace = true
 zoneinfo64 = { workspace = true, optional = true }
+icu_time = { workspace = true, features = ["compiled_data"], optional = true }
 
 [features]
 compiled_data = ["temporal/compiled_data"]
 zoneinfo64 = ["dep:zoneinfo64", "timezone_provider/zoneinfo64"]
+zoneinfo64_with_icu4x_normalizer = [
+    "zoneinfo64",
+    "timezone_provider/icu4x_normalizer",
+    "dep:icu_time",
+]
 
 [package.metadata.docs.rs]
 all-features = true

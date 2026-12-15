@@ -739,6 +739,12 @@ impl Duration {
             }
         }
 
+        fn to_signed(value: impl Into<u64>, sign: i64) -> Result<i64, TemporalError> {
+            i64::try_from(value.into())
+                .map(|value| value * sign)
+                .map_err(|_| TemporalError::range().with_enum(ErrorMessage::DurationNotValid))
+        }
+
         let (hours, minutes, seconds, millis, micros, nanos) = match parse_record.time {
             Some(TimeDurationRecord::Hours { hours, fraction }) => {
                 let unadjusted_fraction = fraction_to_unadjusted_ns(fraction)? as u64;
@@ -825,14 +831,14 @@ impl Duration {
         let sign = parse_record.sign as i64;
 
         Self::new(
-            years as i64 * sign,
-            months as i64 * sign,
-            weeks as i64 * sign,
-            days as i64 * sign,
-            hours as i64 * sign,
-            minutes as i64 * sign,
-            seconds as i64 * sign,
-            millis as i64 * sign,
+            to_signed(years, sign)?,
+            to_signed(months, sign)?,
+            to_signed(weeks, sign)?,
+            to_signed(days, sign)?,
+            to_signed(hours, sign)?,
+            to_signed(minutes, sign)?,
+            to_signed(seconds, sign)?,
+            to_signed(millis, sign)?,
             micros as i128 * sign as i128,
             nanos as i128 * sign as i128,
         )

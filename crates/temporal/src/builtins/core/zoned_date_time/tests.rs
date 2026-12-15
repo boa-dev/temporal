@@ -35,6 +35,21 @@ macro_rules! test_all_providers {
             $b
         }
 
+        $(#[cfg($cfg_zi)])? {
+            std::println!("Testing ZoneInfo64Icu4xProvider:");
+            let zi_data =
+                zoneinfo64::ZoneInfo64::try_from_u32s(&ZONEINFO64_RES_FOR_TESTING).unwrap();
+            let zi_provider = timezone_provider::zoneinfo64::ZoneInfo64Icu4xTzdbProvider::new(
+                timezone_provider::Icu4xNormalizer::from(
+                    icu_time::zone::iana::IanaParserExtended::new(),
+                ),
+                zi_data,
+            );
+            let $provider = &zi_provider;
+
+            $b
+        }
+
         $(#[cfg($cfg_fs)])? #[cfg(feature = "tzdb")] {
             std::println!("Testing FS (note: May fail with bad local tzdb data):");
             let fs = timezone_provider::tzif::FsTzdbProvider::default();
@@ -399,6 +414,34 @@ fn overflow_reject_throws() {
         assert!(result_2.is_err());
         assert!(result_3.is_err());
         assert!(result_4.is_err());
+    })
+}
+
+#[test]
+fn with_offset_defaults_to_prefer() {
+    test_all_providers!(provider: {
+        let zdt =
+            parse_zdt_with_reject("2024-03-01T12:00:00-05:00[America/New_York]", provider)
+                .unwrap();
+
+        let result = zdt
+            .with_with_provider(
+                ZonedDateTimeFields {
+                    calendar_fields: CalendarFields::new().with_month(6),
+                    time: Default::default(),
+                    offset: None,
+                },
+                None,
+                None,
+                None,
+                provider,
+            )
+            .unwrap();
+
+        assert_eq!(
+            result.to_string_with_provider(provider).unwrap(),
+            "2024-06-01T12:00:00-04:00[America/New_York]"
+        );
     })
 }
 

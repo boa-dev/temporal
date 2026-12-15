@@ -359,7 +359,8 @@ pub mod ffi {
             let ns = self.0.epoch_ns_for_utc();
 
             let ns_i128 = ns.as_i128();
-            let ms = ns_i128 / 1_000_000;
+            // floor(epochNs / 10^6), as in Temporal.Instant.prototype.epochMilliseconds.
+            let ms = ns_i128.div_euclid(1_000_000);
             if let Ok(ms) = i64::try_from(ms) {
                 Ok(ms)
             } else {
@@ -409,5 +410,28 @@ impl TryFrom<ffi::PartialDateTime<'_>> for temporal::fields::DateTimeFields {
             calendar_fields: other.date.try_into()?,
             time: other.time.into(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ffi::PlainDateTime;
+    use crate::calendar::ffi::AnyCalendarKind;
+
+    #[test]
+    fn epoch_ms_for_utc_floors_negative_sub_millisecond() {
+        // -100_000 ns floors to -1 ms (truncating division gave 0).
+        let sub =
+            PlainDateTime::try_new(1969, 12, 31, 23, 59, 59, 999, 900, 0, AnyCalendarKind::Iso)
+                .ok()
+                .unwrap();
+        assert_eq!(sub.epoch_ms_for_utc().ok(), Some(-1));
+
+        // Exact -1_000_000 ns stays -1 ms (no off-by-one).
+        let exact =
+            PlainDateTime::try_new(1969, 12, 31, 23, 59, 59, 999, 0, 0, AnyCalendarKind::Iso)
+                .ok()
+                .unwrap();
+        assert_eq!(exact.epoch_ms_for_utc().ok(), Some(-1));
     }
 }
