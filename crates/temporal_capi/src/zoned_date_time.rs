@@ -31,13 +31,13 @@ pub mod ffi {
     use core::fmt::Write;
 
     use diplomat_runtime::DiplomatOption;
-    use diplomat_runtime::DiplomatStrSlice;
+    use diplomat_runtime::DiplomatUnvalidatedUtf8Slice;
     use diplomat_runtime::DiplomatWrite;
 
     pub struct PartialZonedDateTime<'a> {
         pub date: PartialDate<'a>,
         pub time: PartialTime,
-        pub offset: DiplomatOption<DiplomatStrSlice<'a>>,
+        pub offset: DiplomatOption<DiplomatUnvalidatedUtf8Slice<'a>>,
         pub timezone: DiplomatOption<TimeZone>,
     }
 
@@ -56,11 +56,11 @@ pub mod ffi {
 
     impl OwnedRelativeTo {
         #[cfg(feature = "compiled_data")]
-        pub fn from_utf8(s: &DiplomatStr) -> Result<Self, TemporalError> {
+        pub fn from_utf8(s: &DiplomatUnvalidatedUtf8) -> Result<Self, TemporalError> {
             Self::from_utf8_with_provider(s, &Provider::compiled())
         }
         pub fn from_utf8_with_provider<'p>(
-            s: &DiplomatStr,
+            s: &DiplomatUnvalidatedUtf8,
             p: &Provider<'p>,
         ) -> Result<Self, TemporalError> {
             // TODO(#275) This should not need to check
@@ -72,11 +72,11 @@ pub mod ffi {
         }
 
         #[cfg(feature = "compiled_data")]
-        pub fn from_utf16(s: &DiplomatStr16) -> Result<Self, TemporalError> {
+        pub fn from_utf16(s: &DiplomatUnvalidatedUtf16) -> Result<Self, TemporalError> {
             Self::from_utf16_with_provider(s, &Provider::compiled())
         }
         pub fn from_utf16_with_provider<'p>(
-            s: &DiplomatStr16,
+            s: &DiplomatUnvalidatedUtf16,
             p: &Provider<'p>,
         ) -> Result<Self, TemporalError> {
             // TODO(#275) This should not need to convert
@@ -99,11 +99,11 @@ pub mod ffi {
 
     impl ParsedZonedDateTime {
         #[cfg(feature = "compiled_data")]
-        pub fn from_utf8(s: &DiplomatStr) -> Result<Box<Self>, TemporalError> {
+        pub fn from_utf8(s: &DiplomatUnvalidatedUtf8) -> Result<Box<Self>, TemporalError> {
             Self::from_utf8_with_provider(s, &Provider::compiled())
         }
         pub fn from_utf8_with_provider<'p>(
-            s: &DiplomatStr,
+            s: &DiplomatUnvalidatedUtf8,
             p: &Provider<'p>,
         ) -> Result<Box<Self>, TemporalError> {
             with_provider!(p, |p| {
@@ -114,11 +114,11 @@ pub mod ffi {
         }
 
         #[cfg(feature = "compiled_data")]
-        pub fn from_utf16(s: &DiplomatStr16) -> Result<Box<Self>, TemporalError> {
+        pub fn from_utf16(s: &DiplomatUnvalidatedUtf16) -> Result<Box<Self>, TemporalError> {
             Self::from_utf16_with_provider(s, &Provider::compiled())
         }
         pub fn from_utf16_with_provider<'p>(
-            s: &DiplomatStr16,
+            s: &DiplomatUnvalidatedUtf16,
             p: &Provider<'p>,
         ) -> Result<Box<Self>, TemporalError> {
             // TODO(#275) This should not need to convert
@@ -226,7 +226,7 @@ pub mod ffi {
         }
         #[cfg(feature = "compiled_data")]
         pub fn from_utf8(
-            s: &DiplomatStr,
+            s: &DiplomatUnvalidatedUtf8,
             disambiguation: Disambiguation,
             offset_disambiguation: OffsetDisambiguation,
         ) -> Result<Box<Self>, TemporalError> {
@@ -238,7 +238,7 @@ pub mod ffi {
             )
         }
         pub fn from_utf8_with_provider<'p>(
-            s: &DiplomatStr,
+            s: &DiplomatUnvalidatedUtf8,
             disambiguation: Disambiguation,
             offset_disambiguation: OffsetDisambiguation,
             p: &Provider<'p>,
@@ -255,7 +255,7 @@ pub mod ffi {
         }
         #[cfg(feature = "compiled_data")]
         pub fn from_utf16(
-            s: &DiplomatStr16,
+            s: &DiplomatUnvalidatedUtf16,
             disambiguation: Disambiguation,
             offset_disambiguation: OffsetDisambiguation,
         ) -> Result<Box<Self>, TemporalError> {
@@ -267,7 +267,7 @@ pub mod ffi {
             )
         }
         pub fn from_utf16_with_provider<'p>(
-            s: &DiplomatStr16,
+            s: &DiplomatUnvalidatedUtf16,
             disambiguation: Disambiguation,
             offset_disambiguation: OffsetDisambiguation,
             p: &Provider<'p>,

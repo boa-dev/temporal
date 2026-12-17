@@ -27,11 +27,13 @@ pub mod ffi {
 
     impl TimeZone {
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_identifier_str(ident: &DiplomatStr) -> Result<Self, TemporalError> {
+        pub fn try_from_identifier_str(
+            ident: &DiplomatUnvalidatedUtf8,
+        ) -> Result<Self, TemporalError> {
             Self::try_from_identifier_str_with_provider(ident, &Provider::compiled())
         }
         pub fn try_from_identifier_str_with_provider<'p>(
-            ident: &DiplomatStr,
+            ident: &DiplomatUnvalidatedUtf8,
             p: &Provider<'p>,
         ) -> Result<Self, TemporalError> {
             let Ok(ident) = core::str::from_utf8(ident) else {
@@ -43,17 +45,17 @@ pub mod ffi {
             .map(Into::into)
             .map_err(Into::into)
         }
-        pub fn try_from_offset_str(ident: &DiplomatStr) -> Result<Self, TemporalError> {
+        pub fn try_from_offset_str(ident: &DiplomatUnvalidatedUtf8) -> Result<Self, TemporalError> {
             temporal::UtcOffset::from_utf8(ident)
                 .map(|x| temporal::TimeZone::UtcOffset(x).into())
                 .map_err(Into::into)
         }
         #[cfg(feature = "compiled_data")]
-        pub fn try_from_str(ident: &DiplomatStr) -> Result<Self, TemporalError> {
+        pub fn try_from_str(ident: &DiplomatUnvalidatedUtf8) -> Result<Self, TemporalError> {
             Self::try_from_str_with_provider(ident, &Provider::compiled())
         }
         pub fn try_from_str_with_provider<'p>(
-            ident: &DiplomatStr,
+            ident: &DiplomatUnvalidatedUtf8,
             p: &Provider<'p>,
         ) -> Result<Self, TemporalError> {
             let Ok(ident) = core::str::from_utf8(ident) else {
