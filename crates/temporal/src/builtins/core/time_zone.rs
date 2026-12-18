@@ -731,4 +731,43 @@ mod tests {
         test_possible_epoch_ns_at_limits_helper("America/Vancouver", -29548, -25200);
         test_possible_epoch_ns_at_limits_helper("Australia/Sydney", 36292, 36000);
     }
+
+    #[test]
+    #[cfg(feature = "compiled_data")]
+    fn reject_fractional_seconds_exceeding_nine_digits() {
+        for src in [
+            "1970-01-01T00:00:00.1234567891Z[UTC]",
+            "1970-01-01T00:00:00.1234567890Z[UTC]",
+            "1970-01-01T00:00:00,1234567891Z[UTC]",
+            "1970-01-01T00:00:00.1234567891+00:00",
+            "00:00:00.1234567891+00:00",
+            "T00:00:00.1234567891[UTC]",
+        ] {
+            let utf16: alloc::vec::Vec<u16> = src.encode_utf16().collect();
+            assert!(TimeZone::try_from_str(src).is_err(), "{src}");
+            assert!(TimeZone::try_from_utf16(&utf16).is_err(), "{src}");
+        }
+
+        for (src, expected) in [
+            ("1970-01-01T00:00:00.123456789Z[UTC]", "UTC"),
+            ("1970-01-01T00:00:00,123456789Z[UTC]", "UTC"),
+            ("00:00:00.123456789+00:00", "+00:00"),
+            ("T00:00:00.123456789[UTC]", "UTC"),
+        ] {
+            let utf16: alloc::vec::Vec<u16> = src.encode_utf16().collect();
+            assert_eq!(
+                TimeZone::try_from_str(src).unwrap().identifier().unwrap(),
+                expected,
+                "{src}"
+            );
+            assert_eq!(
+                TimeZone::try_from_utf16(&utf16)
+                    .unwrap()
+                    .identifier()
+                    .unwrap(),
+                expected,
+                "{src}"
+            );
+        }
+    }
 }
