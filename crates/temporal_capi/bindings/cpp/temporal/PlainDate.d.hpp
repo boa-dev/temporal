@@ -129,15 +129,15 @@ public:
 
   inline std::optional<int32_t> era_year() const;
 
-  inline temporal::diplomat::result<std::unique_ptr<temporal::PlainDateTime>, temporal::TemporalError> to_plain_date_time(const temporal::PlainTime* time) const;
+  inline temporal::diplomat::result<std::unique_ptr<temporal::PlainDateTime>, temporal::TemporalError> to_plain_date_time(temporal::diplomat::maybe_null<const temporal::PlainTime*> time) const;
 
   inline temporal::diplomat::result<std::unique_ptr<temporal::PlainMonthDay>, temporal::TemporalError> to_plain_month_day() const;
 
   inline temporal::diplomat::result<std::unique_ptr<temporal::PlainYearMonth>, temporal::TemporalError> to_plain_year_month() const;
 
-  inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> to_zoned_date_time(temporal::TimeZone time_zone, const temporal::PlainTime* time) const;
+  inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> to_zoned_date_time(temporal::TimeZone time_zone, temporal::diplomat::maybe_null<const temporal::PlainTime*> time) const;
 
-  inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> to_zoned_date_time_with_provider(temporal::TimeZone time_zone, const temporal::PlainTime* time, const temporal::Provider& p) const;
+  inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> to_zoned_date_time_with_provider(temporal::TimeZone time_zone, temporal::diplomat::maybe_null<const temporal::PlainTime*> time, const temporal::Provider& p) const;
 
   inline temporal::diplomat::result<int64_t, temporal::TemporalError> epoch_ms_for_utc() const;
 
