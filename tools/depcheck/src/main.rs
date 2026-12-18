@@ -156,6 +156,7 @@ pub const BASIC_RUNTIME_DEPS: &[&str] = &[
     // temporal crates
     "temporal",
     "timezone_provider",
+    "temporal_utils",
     // ICU4X components and utils
     "calendrical_calculations",
     "core_maths",
@@ -166,6 +167,8 @@ pub const BASIC_RUNTIME_DEPS: &[&str] = &[
     "icu_locale",
     "icu_locale_core",
     "icu_locale_data",
+    "icu_locale_fallback",
+    "icu_locale_fallback_data",
     "icu_provider",
     "ixdtf",
     "litemap",

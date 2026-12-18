@@ -23,7 +23,7 @@ pub mod ffi {
     use core::fmt::Write;
     use core::str::FromStr;
     use diplomat_runtime::DiplomatWrite;
-    use diplomat_runtime::{DiplomatStr, DiplomatStr16};
+    use diplomat_runtime::{DiplomatUnvalidatedUtf16, DiplomatUnvalidatedUtf8};
     use writeable::Writeable;
 
     #[diplomat::opaque]
@@ -38,12 +38,12 @@ pub mod ffi {
     pub struct ParsedDateTime(temporal::parsers::intermediates::ParsedDateTime);
 
     impl ParsedDateTime {
-        pub fn from_utf8(s: &DiplomatStr) -> Result<Box<Self>, TemporalError> {
+        pub fn from_utf8(s: &DiplomatUnvalidatedUtf8) -> Result<Box<Self>, TemporalError> {
             temporal::parsers::intermediates::ParsedDateTime::from_utf8(s)
                 .map(|x| Box::new(ParsedDateTime(x)))
                 .map_err(Into::<TemporalError>::into)
         }
-        pub fn from_utf16(s: &DiplomatStr16) -> Result<Box<Self>, TemporalError> {
+        pub fn from_utf16(s: &DiplomatUnvalidatedUtf16) -> Result<Box<Self>, TemporalError> {
             // TODO(#275) This should not need to convert
             let s = String::from_utf16(s).map_err(|_| temporal::TemporalError::range())?;
 
@@ -176,13 +176,13 @@ pub mod ffi {
             ))
         }
 
-        pub fn from_utf8(s: &DiplomatStr) -> Result<Box<Self>, TemporalError> {
+        pub fn from_utf8(s: &DiplomatUnvalidatedUtf8) -> Result<Box<Self>, TemporalError> {
             temporal::PlainDateTime::from_utf8(s)
                 .map(|c| Box::new(Self(c)))
                 .map_err(Into::into)
         }
 
-        pub fn from_utf16(s: &DiplomatStr16) -> Result<Box<Self>, TemporalError> {
+        pub fn from_utf16(s: &DiplomatUnvalidatedUtf16) -> Result<Box<Self>, TemporalError> {
             // TODO(#275) This should not need to convert
             let s = String::from_utf16(s).map_err(|_| temporal::TemporalError::range())?;
             temporal::PlainDateTime::from_str(&s)
@@ -359,7 +359,8 @@ pub mod ffi {
             let ns = self.0.epoch_ns_for_utc();
 
             let ns_i128 = ns.as_i128();
-            let ms = ns_i128 / 1_000_000;
+            // floor(epochNs / 10^6), as in Temporal.Instant.prototype.epochMilliseconds.
+            let ms = ns_i128.div_euclid(1_000_000);
             if let Ok(ms) = i64::try_from(ms) {
                 Ok(ms)
             } else {
@@ -409,5 +410,28 @@ impl TryFrom<ffi::PartialDateTime<'_>> for temporal::fields::DateTimeFields {
             calendar_fields: other.date.try_into()?,
             time: other.time.into(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ffi::PlainDateTime;
+    use crate::calendar::ffi::AnyCalendarKind;
+
+    #[test]
+    fn epoch_ms_for_utc_floors_negative_sub_millisecond() {
+        // -100_000 ns floors to -1 ms (truncating division gave 0).
+        let sub =
+            PlainDateTime::try_new(1969, 12, 31, 23, 59, 59, 999, 900, 0, AnyCalendarKind::Iso)
+                .ok()
+                .unwrap();
+        assert_eq!(sub.epoch_ms_for_utc().ok(), Some(-1));
+
+        // Exact -1_000_000 ns stays -1 ms (no off-by-one).
+        let exact =
+            PlainDateTime::try_new(1969, 12, 31, 23, 59, 59, 999, 0, 0, AnyCalendarKind::Iso)
+                .ok()
+                .unwrap();
+        assert_eq!(exact.epoch_ms_for_utc().ok(), Some(-1));
     }
 }

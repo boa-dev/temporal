@@ -1,11 +1,12 @@
 use crate::CompiledNormalizer;
+use alloc::{borrow::Cow, string::String};
 use core::str;
 use zoneinfo64::{PossibleOffset, Zone, ZoneInfo64};
 
 use crate::provider::{
     CandidateEpochNanoseconds, EpochNanosecondsAndOffset, GapEntryOffsets, IsoDateTime,
-    NormalizerAndResolver, ResolvedId, TimeZoneProviderResult, TimeZoneResolver,
-    TransitionDirection, UtcOffsetSeconds,
+    NamedTimeZoneResolver, NormalizerAndResolver, ResolvedId, TimeZoneProviderResult,
+    TimeZoneResolver, TransitionDirection, UtcOffsetSeconds,
 };
 use crate::{
     epoch_nanoseconds::{seconds_to_nanoseconds, EpochNanoseconds, NS_IN_S},
@@ -33,6 +34,12 @@ impl ZoneInfo64TzdbProvider<'_> {
         Some(ZoneInfo64TzdbProvider::new(zi_data))
     }
 }
+
+/// A [`TimeZoneProvider`](crate::provider::TimeZoneProvider) that uses ICU4C `zoneinfo64.res`
+/// data with ICU4X's IANA identifier normalizer.
+#[cfg(feature = "icu4x_normalizer")]
+pub type ZoneInfo64Icu4xTzdbProvider<'a> =
+    crate::provider::StrNormalizerAndResolver<crate::Icu4xNormalizer, ZoneInfo64<'a>>;
 
 fn get<'a>(zi: &'a ZoneInfo64<'a>, id: ResolvedId) -> TimeZoneProviderResult<Zone<'a>> {
     let id = u16::try_from(id.0)
@@ -167,5 +174,13 @@ impl TimeZoneResolver for ZoneInfo64<'_> {
         };
 
         Ok(transition.map(|transition| EpochNanoseconds::from_seconds(transition.since)))
+    }
+}
+
+impl NamedTimeZoneResolver for ZoneInfo64<'_> {
+    fn identifier(&self, identifier: ResolvedId) -> TimeZoneProviderResult<Cow<'_, str>> {
+        let zone = get(self, identifier)?;
+        let name: String = zone.name().chars().collect();
+        Ok(Cow::Owned(name))
     }
 }

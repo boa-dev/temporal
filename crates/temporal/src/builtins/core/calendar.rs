@@ -136,8 +136,8 @@ impl Calendar {
                     ))
                 }
             }
-            AnyCalendarKind::HijriSimulatedMecca => {
-                // This calendar is currently unsupported by Temporal
+            AnyCalendarKind::HijriSimulatedMecca | AnyCalendarKind::Julian => {
+                // These calendars are currently unsupported by Temporal
                 &AnyCalendar::Iso(Iso)
             }
             AnyCalendarKind::HijriTabularTypeIIThursday => {
@@ -194,15 +194,10 @@ impl Calendar {
         let algorithm = CalendarAlgorithm::try_from(&icu_locale_value)
             .map_err(|_| TemporalError::range().with_message("unknown calendar"))?;
         let calendar_kind = match AnyCalendarKind::try_from(algorithm) {
-            Ok(c) => c,
-            // Handle `islamic` calendar idenitifier.
-            //
-            // This should be updated depending on `icu_calendar` support and
-            // intl-era-monthcode.
-            Err(()) if algorithm == CalendarAlgorithm::Hijri(None) => {
-                AnyCalendarKind::HijriTabularTypeIIFriday
+            Ok(AnyCalendarKind::HijriSimulatedMecca | AnyCalendarKind::Julian) | Err(()) => {
+                return Err(TemporalError::range().with_message("unknown calendar"));
             }
-            Err(()) => return Err(TemporalError::range().with_message("unknown calendar")),
+            Ok(c) => c,
         };
         Ok(calendar_kind)
     }
@@ -1080,6 +1075,61 @@ mod tests {
                 result.days(),
                 test.2 .3,
                 "days failed for test \"{test:?}\""
+            );
+        }
+    }
+
+    #[test]
+    fn reject_deprecated_islamic_calendars() {
+        use crate::{PlainDate, PlainDateTime, PlainMonthDay, PlainYearMonth};
+        use alloc::format;
+        use icu_calendar::AnyCalendarKind;
+
+        for invalid in [
+            "islamic",
+            "ISLAMIC",
+            "islamic-rgsa",
+            "ISLAMIC-RGSA",
+            "2024-01-01[u-ca=islamic]",
+            "2024-01-01[u-ca=islamic-rgsa]",
+        ] {
+            assert!(
+                Calendar::try_from_utf8(invalid.as_bytes()).is_err(),
+                "Calendar::try_from_utf8 should reject {invalid}"
+            );
+            assert!(
+                Calendar::from_str(invalid).is_err(),
+                "Calendar::from_str should reject {invalid}"
+            );
+        }
+
+        for cal in ["islamic", "islamic-rgsa"] {
+            assert!(PlainDate::from_utf8(format!("2024-01-01[u-ca={cal}]").as_bytes()).is_err());
+            assert!(PlainDateTime::from_utf8(
+                format!("2024-01-01T00:00:00[u-ca={cal}]").as_bytes()
+            )
+            .is_err());
+            assert!(
+                PlainYearMonth::from_utf8(format!("2024-01-01[u-ca={cal}]").as_bytes()).is_err()
+            );
+            assert!(
+                PlainMonthDay::from_utf8(format!("2024-01-01[u-ca={cal}]").as_bytes()).is_err()
+            );
+        }
+
+        for (alias, expected) in [
+            ("islamicc", AnyCalendarKind::HijriTabularTypeIIFriday),
+            ("ethiopic-amete-alem", AnyCalendarKind::EthiopianAmeteAlem),
+        ] {
+            assert_eq!(
+                Calendar::try_from_utf8(alias.as_bytes()).unwrap().kind(),
+                expected
+            );
+            assert_eq!(
+                Calendar::from_str(&format!("2024-01-01[u-ca={alias}]"))
+                    .unwrap()
+                    .kind(),
+                expected
             );
         }
     }

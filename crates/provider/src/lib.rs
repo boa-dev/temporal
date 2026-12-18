@@ -76,6 +76,11 @@ mod private {
 mod tzdb;
 pub use tzdb::{CompiledNormalizer, IanaIdentifierNormalizer};
 
+#[cfg(feature = "icu4x_normalizer")]
+mod icu4x;
+#[cfg(feature = "icu4x_normalizer")]
+pub use icu4x::Icu4xNormalizer;
+
 #[cfg(feature = "tzif")]
 pub mod tzif;
 
@@ -89,9 +94,6 @@ pub mod epoch_nanoseconds;
 
 #[cfg(any(feature = "tzif", feature = "experimental_tzif"))]
 pub(crate) mod common;
-
-#[doc(hidden)]
-pub mod utils;
 
 mod error;
 pub mod provider;

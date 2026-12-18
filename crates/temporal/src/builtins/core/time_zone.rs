@@ -243,12 +243,7 @@ impl TimeZone {
         src: &[T::CodeUnit],
         provider: &(impl TimeZoneProvider + ?Sized),
     ) -> TemporalResult<Self> {
-        if let Ok(timezone) = Self::try_from_identifier_encoded::<T>(src, provider) {
-            return Ok(timezone);
-        }
-        TemporalParser::<T>::from_encoded(src)
-            .parse_time_zone_with_provider(provider)
-            .ok_or_else(|| TemporalError::range().with_message("Not a valid time zone string"))
+        TemporalParser::<T>::from_encoded(src).parse_time_zone_with_provider(provider)
     }
 
     #[cfg(feature = "compiled_data")]
@@ -665,6 +660,89 @@ mod tests {
 
     #[test]
     #[cfg(feature = "compiled_data")]
+    fn nonexistent_iana_identifier_not_reparsed_as_time() {
+        use crate::parsers::{TemporalParser, Utf16, Utf8};
+
+        for src in [
+            "T0959-1918",
+            "t0959-1918",
+            "T09+01",
+            "T095900.123-0500",
+            "T1200Z",
+        ] {
+            let utf16: alloc::vec::Vec<u16> = src.encode_utf16().collect();
+            assert!(TimeZone::try_from_str(src).is_err(), "{src}");
+            assert!(TimeZone::try_from_utf16(&utf16).is_err(), "{src}");
+            assert!(
+                TemporalParser::<Utf8>::from_utf8(src.as_bytes())
+                    .parse_time_zone()
+                    .is_err(),
+                "{src}"
+            );
+            assert!(
+                TemporalParser::<Utf16>::from_utf16(&utf16)
+                    .parse_time_zone()
+                    .is_err(),
+                "{src}"
+            );
+        }
+
+        for src in ["T09:59-19:18", "0959-1918", "2020-01-01T09:59-19:18"] {
+            let utf16: alloc::vec::Vec<u16> = src.encode_utf16().collect();
+            assert_eq!(
+                TimeZone::try_from_str(src).unwrap().identifier().unwrap(),
+                "-19:18",
+                "{src}"
+            );
+            assert_eq!(
+                TimeZone::try_from_utf16(&utf16)
+                    .unwrap()
+                    .identifier()
+                    .unwrap(),
+                "-19:18",
+                "{src}"
+            );
+        }
+    }
+
+    #[test]
+    #[cfg(feature = "compiled_data")]
+    fn annotated_time_rejects_utc_designator_in_time_zone_parsing() {
+        for src in [
+            "12:00Z",
+            "T12:00Z",
+            "12:00Z[UTC]",
+            "T12:00Z[America/New_York]",
+        ] {
+            let utf16: alloc::vec::Vec<u16> = src.encode_utf16().collect();
+            assert!(TimeZone::try_from_str(src).is_err(), "{src}");
+            assert!(TimeZone::try_from_utf16(&utf16).is_err(), "{src}");
+        }
+
+        for (src, expected) in [
+            ("2020-01-01T12:00Z", "UTC"),
+            ("2020-01-01T12:00Z[America/New_York]", "America/New_York"),
+            ("T12:00+02:00", "+02:00"),
+        ] {
+            let utf16: alloc::vec::Vec<u16> = src.encode_utf16().collect();
+            assert_eq!(
+                TimeZone::try_from_str(src).unwrap().identifier().unwrap(),
+                expected,
+                "{src}"
+            );
+            assert_eq!(
+                TimeZone::try_from_utf16(&utf16)
+                    .unwrap()
+                    .identifier()
+                    .unwrap(),
+                expected,
+                "{src}"
+            );
+        }
+    }
+
+    #[test]
+    #[cfg(feature = "compiled_data")]
     fn canonicalize_equals() {
         let calcutta = TimeZone::try_from_identifier_str("Asia/Calcutta").unwrap();
         let kolkata = TimeZone::try_from_identifier_str("Asia/Kolkata").unwrap();
@@ -730,5 +808,44 @@ mod tests {
         test_possible_epoch_ns_at_limits_helper("Europe/Amsterdam", 1050, 7200);
         test_possible_epoch_ns_at_limits_helper("America/Vancouver", -29548, -25200);
         test_possible_epoch_ns_at_limits_helper("Australia/Sydney", 36292, 36000);
+    }
+
+    #[test]
+    #[cfg(feature = "compiled_data")]
+    fn reject_fractional_seconds_exceeding_nine_digits() {
+        for src in [
+            "1970-01-01T00:00:00.1234567891Z[UTC]",
+            "1970-01-01T00:00:00.1234567890Z[UTC]",
+            "1970-01-01T00:00:00,1234567891Z[UTC]",
+            "1970-01-01T00:00:00.1234567891+00:00",
+            "00:00:00.1234567891+00:00",
+            "T00:00:00.1234567891[UTC]",
+        ] {
+            let utf16: alloc::vec::Vec<u16> = src.encode_utf16().collect();
+            assert!(TimeZone::try_from_str(src).is_err(), "{src}");
+            assert!(TimeZone::try_from_utf16(&utf16).is_err(), "{src}");
+        }
+
+        for (src, expected) in [
+            ("1970-01-01T00:00:00.123456789Z[UTC]", "UTC"),
+            ("1970-01-01T00:00:00,123456789Z[UTC]", "UTC"),
+            ("00:00:00.123456789+00:00", "+00:00"),
+            ("T00:00:00.123456789[UTC]", "UTC"),
+        ] {
+            let utf16: alloc::vec::Vec<u16> = src.encode_utf16().collect();
+            assert_eq!(
+                TimeZone::try_from_str(src).unwrap().identifier().unwrap(),
+                expected,
+                "{src}"
+            );
+            assert_eq!(
+                TimeZone::try_from_utf16(&utf16)
+                    .unwrap()
+                    .identifier()
+                    .unwrap(),
+                expected,
+                "{src}"
+            );
+        }
     }
 }

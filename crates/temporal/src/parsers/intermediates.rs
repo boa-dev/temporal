@@ -152,12 +152,15 @@ fn test_parsed_intermediate_invalid_zoned_dates() {
 // changes which error a JS program sees.
 #[test]
 fn test_resolution_order_within_parse() {
+    use crate::error::ErrorMessage;
     use crate::TemporalError;
 
-    // Calendar is resolved before the time component is validated.
+    // Per TemporalDecimalFraction, a >9-digit time fraction is a grammar error
+    // in ParseISODateTime, so it is rejected while parsing ahead of calendar
+    // resolution.
     assert_eq!(
         ParsedDateTime::from_utf8(b"2025-01-01T00:00:00.1234567891[u-ca=bogus]").unwrap_err(),
-        TemporalError::range().with_message("unknown calendar")
+        TemporalError::range().with_enum(ErrorMessage::FractionalTimeMoreThanNineDigits)
     );
 }
 
@@ -171,6 +174,14 @@ fn test_zoned_resolution_order_within_parse() {
     assert_eq!(
         ParsedZonedDateTime::from_utf8(b"2025-01-01T00:00:00[Bogus/Zone][u-ca=bogus]").unwrap_err(),
         TemporalError::range().with_message("Unknown time zone identifier")
+    );
+
+    // Per TemporalDecimalFraction, a >9-digit time fraction is a grammar error,
+    // so it is rejected while parsing (step b), ahead of time zone resolution
+    // (steps c-e).
+    assert_eq!(
+        ParsedZonedDateTime::from_utf8(b"2025-01-01T00:00:00.1234567891[Bogus/Zone]").unwrap_err(),
+        TemporalError::range().with_enum(ErrorMessage::FractionalTimeMoreThanNineDigits)
     );
 
     // Per ParseDateTimeUTCOffset, a >9-digit offset fraction is a grammar error,

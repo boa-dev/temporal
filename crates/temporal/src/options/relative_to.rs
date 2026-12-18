@@ -185,4 +185,31 @@ mod tests {
             "Rounding not accepted between ISO offset and timezone"
         );
     }
+
+    #[cfg(feature = "compiled_data")]
+    #[test]
+    fn relativeto_rejects_fractional_seconds_exceeding_nine_digits() {
+        let provider = &*crate::builtins::TZ_PROVIDER;
+        for src in [
+            "1970-01-01T00:00:00.1234567891",
+            "1970-01-01T00:00:00.1234567890",
+            "1970-01-01T00:00:00,1234567891",
+            "1970-01-01T00:00:00.1234567891Z[UTC]",
+        ] {
+            assert!(
+                RelativeTo::try_from_str_with_provider(src, provider).is_err(),
+                "{src}"
+            );
+        }
+
+        for src in [
+            "1970-01-01T00:00:00.123456789",
+            "1970-01-01T00:00:00.123456789Z[UTC]",
+        ] {
+            assert!(
+                RelativeTo::try_from_str_with_provider(src, provider).is_ok(),
+                "{src}"
+            );
+        }
+    }
 }

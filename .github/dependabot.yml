@@ -35,6 +35,8 @@ updates:
       - dependency-name: "icu_locale"
       - dependency-name: "icu_locale_core"
       - dependency-name: "icu_locale_data"
+      - dependency-name: "icu_locale_fallback"
+      - dependency-name: "icu_locale_fallback_data"
       - dependency-name: "icu_provider"
       - dependency-name: "ixdtf"
       - dependency-name: "litemap"

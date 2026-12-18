@@ -30,6 +30,7 @@ exclude = [
 temporal = { version = "0.2.6", path = "./crates/temporal", default-features = false }
 timezone_provider = { version = "0.2.6", path = "./crates/provider", default-features = false }
 zoneinfo_rs = { version = "0.1.0", path = "./crates/zoneinfo", default-features = false }
+temporal_utils = { version = "0.2.6", path = "./crates/temporal_utils" }
 
 # Dependencies
 rustc-hash = "2.1.0"
@@ -43,8 +44,9 @@ web-time = "1.1.0"
 
 # ICU4X
 tinystr = "0.8.0"
-icu_calendar = { version = "2.2.1", default-features = false }
-icu_locale_core = "2.1.0"
+icu_calendar = { version = "2.4.0", default-features = false }
+icu_locale_core = "2.4.0"
+icu_time = { version = "2.4.0", default-features = false }
 zerovec = "0.11.0"
 databake = "0.2.0"
 zerotrie = "0.2.0"
@@ -53,8 +55,8 @@ zoneinfo64 = "0.3.0"
 ixdtf = "0.6.4"
 
 # Diplomat
-diplomat-tool = { version = "0.16.0", default-features = false }
-diplomat-runtime = { version = ">= 0.15.2, < 0.17.0", default-features = false }
-diplomat = { version = "0.16.0", default-features = false }
+diplomat-tool = { git = "https://github.com/rust-diplomat/diplomat", rev = "2fb4658b781d99d0db1d72d0753c56384fe6dcee", default-features = false }
+diplomat-runtime = { git = "https://github.com/rust-diplomat/diplomat", rev = "2fb4658b781d99d0db1d72d0753c56384fe6dcee", default-features = false }
+diplomat = { git = "https://github.com/rust-diplomat/diplomat", rev = "2fb4658b781d99d0db1d72d0753c56384fe6dcee", default-features = false }
 
 
