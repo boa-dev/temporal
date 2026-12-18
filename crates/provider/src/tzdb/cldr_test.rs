@@ -60,9 +60,11 @@ fn test_compiled_vs_icu4x_normalizer_parity() {
     {
         if matches!(normalized, "Canada/East-Saskatchewan" | "US/Pacific-New") {
             // Present in CLDR, removed from tzdb.
-            assert!(CompiledNormalizer
-                .normalized(normalized.as_bytes())
-                .is_err());
+            assert!(
+                CompiledNormalizer
+                    .normalized(normalized.as_bytes())
+                    .is_err()
+            );
             continue;
         }
 

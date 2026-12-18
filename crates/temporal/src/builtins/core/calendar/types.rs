@@ -1,7 +1,7 @@
 //! Implementation of `ResolvedCalendarFields`
 
-use tinystr::tinystr;
 use tinystr::TinyAsciiStr;
+use tinystr::tinystr;
 
 use crate::fields::CalendarFields;
 use crate::iso::{constrain_iso_day, is_valid_iso_day};
@@ -66,18 +66,18 @@ impl ResolvedIsoFields {
                 }
                 let found_ordinal = code.to_month_integer();
 
-                if let Some(ordinal) = ordinal {
-                    if ordinal != found_ordinal {
-                        return Err(
-                            TemporalError::range().with_message("Month does not match monthCode.")
-                        );
-                    }
+                if let Some(ordinal) = ordinal
+                    && ordinal != found_ordinal
+                {
+                    return Err(
+                        TemporalError::range().with_message("Month does not match monthCode.")
+                    );
                 }
                 found_ordinal
             }
             (None, None) => {
                 return Err(TemporalError::r#type()
-                    .with_message("Required month/monthCode field is empty."))
+                    .with_message("Required month/monthCode field is empty."));
             }
         };
 
@@ -297,7 +297,7 @@ mod tests {
 
     use crate::{
         builtins::{
-            calendar::{types::ResolutionType, CalendarFields},
+            calendar::{CalendarFields, types::ResolutionType},
             core::calendar::Calendar,
         },
         options::Overflow,

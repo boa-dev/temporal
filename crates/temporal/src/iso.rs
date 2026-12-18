@@ -26,22 +26,23 @@ use core::num::NonZeroU128;
 use ixdtf::records::TimeRecord;
 
 use crate::{
+    NS_PER_DAY, TemporalResult, TemporalUnwrap,
     builtins::core::{
+        PartialTime, PlainDate,
         calendar::Calendar,
         duration::{
-            normalized::{InternalDurationRecord, TimeDuration},
             DateDuration,
+            normalized::{InternalDurationRecord, TimeDuration},
         },
-        PartialTime, PlainDate,
     },
     error::{ErrorMessage, TemporalError},
     options::{Overflow, ResolvedRoundingOptions, Unit},
     rounding::IncrementRounder,
     unix_time::EpochNanoseconds,
-    utils, TemporalResult, TemporalUnwrap, NS_PER_DAY,
+    utils,
 };
 use icu_calendar::{Calendar as IcuCalendar, Date as IcuDate, Iso};
-use num_traits::{cast::FromPrimitive, Euclid};
+use num_traits::{Euclid, cast::FromPrimitive};
 
 /// `IsoDateTime` is the record of the `IsoDate` and `IsoTime` internal slots.
 #[non_exhaustive]
@@ -775,7 +776,7 @@ impl IsoTime {
             }
             _ => {
                 return Err(TemporalError::range()
-                    .with_message("Invalid smallestUnit value for time rounding."))
+                    .with_message("Invalid smallestUnit value for time rounding."));
             }
         };
         // 7. Let unitLength be the value in the "Length in Nanoseconds" column of the row of Table 22 whose "Singular" column contains unit.
@@ -1061,7 +1062,7 @@ impl From<IsoDateTime> for timezone_provider::provider::IsoDateTime {
 
 #[cfg(test)]
 mod tests {
-    use super::{iso_date_to_epoch_days, IsoDate};
+    use super::{IsoDate, iso_date_to_epoch_days};
 
     const MAX_DAYS_BASE: i64 = 100_000_000;
 

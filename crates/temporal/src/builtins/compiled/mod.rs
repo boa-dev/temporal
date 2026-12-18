@@ -10,7 +10,7 @@ mod plain_year_month;
 mod zoned_date_time;
 
 mod options {
-    use crate::{builtins::TZ_PROVIDER, options::RelativeTo, TemporalResult};
+    use crate::{TemporalResult, builtins::TZ_PROVIDER, options::RelativeTo};
 
     impl RelativeTo {
         pub fn try_from_str(source: &str) -> TemporalResult<Self> {

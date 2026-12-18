@@ -5,17 +5,17 @@ use alloc::string::String;
 use ixdtf::records::{MinutePrecisionOffset, TimeZoneRecord, UtcOffsetRecord};
 use num_traits::ToPrimitive;
 
+use crate::Sign;
 use crate::error::ErrorMessage;
 use crate::parsers::{
-    FormattableOffset, FormattableTime, Precision, TemporalEncoding, TemporalParser, Utf16, Utf8,
+    FormattableOffset, FormattableTime, Precision, TemporalEncoding, TemporalParser, Utf8, Utf16,
 };
 use crate::provider::{CandidateEpochNanoseconds, TimeZoneId, TimeZoneProvider};
-use crate::Sign;
 use crate::{
-    builtins::core::{duration::normalized::TimeDuration, Instant},
+    TemporalError, TemporalResult, TemporalUnwrap, ZonedDateTime,
+    builtins::core::{Instant, duration::normalized::TimeDuration},
     iso::{IsoDate, IsoDateTime, IsoTime},
     options::Disambiguation,
-    TemporalError, TemporalResult, TemporalUnwrap, ZonedDateTime,
 };
 
 use crate::provider::EpochNanosecondsAndOffset;
@@ -497,7 +497,7 @@ impl TimeZone {
                     Disambiguation::Reject => {
                         return Err(
                             TemporalError::range().with_message("Rejecting ambiguous time zones.")
-                        )
+                        );
                     }
                 }
             }
@@ -597,7 +597,7 @@ impl TimeZone {
         // 3. If possibleEpochNs is not empty, return possibleEpochNs[0].
         let gap = match possible_nanos {
             CandidateEpochNanoseconds::One(first) | CandidateEpochNanoseconds::Two([first, _]) => {
-                return Ok(first)
+                return Ok(first);
             }
             CandidateEpochNanoseconds::Zero(gap) => gap,
         };
@@ -661,7 +661,7 @@ mod tests {
     #[test]
     #[cfg(feature = "compiled_data")]
     fn nonexistent_iana_identifier_not_reparsed_as_time() {
-        use crate::parsers::{TemporalParser, Utf16, Utf8};
+        use crate::parsers::{TemporalParser, Utf8, Utf16};
 
         for src in [
             "T0959-1918",
@@ -746,9 +746,11 @@ mod tests {
     fn canonicalize_equals() {
         let calcutta = TimeZone::try_from_identifier_str("Asia/Calcutta").unwrap();
         let kolkata = TimeZone::try_from_identifier_str("Asia/Kolkata").unwrap();
-        assert!(calcutta
-            .time_zone_equals_with_provider(&kolkata, &*crate::builtins::TZ_PROVIDER)
-            .unwrap());
+        assert!(
+            calcutta
+                .time_zone_equals_with_provider(&kolkata, &*crate::builtins::TZ_PROVIDER)
+                .unwrap()
+        );
     }
 
     #[cfg(feature = "compiled_data")]
@@ -789,14 +791,18 @@ mod tests {
         );
 
         let too_early = IsoDateTime::balance(-271821, 4, 20, 0, 0, offset_sec_at_min, 0, 0, -1);
-        assert!(time_zone
-            .get_possible_epoch_ns_for(too_early, provider)
-            .is_err());
+        assert!(
+            time_zone
+                .get_possible_epoch_ns_for(too_early, provider)
+                .is_err()
+        );
 
         let too_late = IsoDateTime::balance(275760, 9, 13, 0, 0, offset_sec_at_max, 0, 0, 1);
-        assert!(time_zone
-            .get_possible_epoch_ns_for(too_late, provider)
-            .is_err());
+        assert!(
+            time_zone
+                .get_possible_epoch_ns_for(too_late, provider)
+                .is_err()
+        );
     }
 
     #[test]

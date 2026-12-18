@@ -1,6 +1,7 @@
 //! This module implements `Time` and any directly related algorithms.
 
 use crate::{
+    TemporalError, TemporalResult,
     builtins::{
         core::{DateDuration, Duration},
         duration::normalized::InternalDurationRecord,
@@ -14,13 +15,12 @@ use crate::{
     },
     parsers::IxdtfStringBuilder,
     unix_time::EpochNanoseconds,
-    TemporalError, TemporalResult,
 };
 use alloc::string::String;
 use core::str::FromStr;
 use writeable::Writeable;
 
-use super::{duration::normalized::TimeDuration, PlainDateTime};
+use super::{PlainDateTime, duration::normalized::TimeDuration};
 
 // TODO: add a PartialSignedTime
 

@@ -4,7 +4,7 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 use std::path::Path;
 use zerotrie::ZeroTrieBuildError;
-use zoneinfo_rs::{compiler::CompiledTransitions, ZoneInfoCompiler, ZoneInfoData};
+use zoneinfo_rs::{ZoneInfoCompiler, ZoneInfoData, compiler::CompiledTransitions};
 
 impl From<&zoneinfo_rs::tzif::LocalTimeRecord> for LocalTimeRecord {
     fn from(value: &zoneinfo_rs::tzif::LocalTimeRecord) -> Self {

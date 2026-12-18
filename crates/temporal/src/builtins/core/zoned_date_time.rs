@@ -1,19 +1,20 @@
 //! This module contains the core implementation of the `ZonedDateTime`
 //! builtin type.
 
-use crate::{provider::EpochNanosecondsAndOffset, NonZeroSign};
+use crate::{NonZeroSign, provider::EpochNanosecondsAndOffset};
 use alloc::string::String;
 use core::{cmp::Ordering, num::NonZeroU128};
 use tinystr::TinyAsciiStr;
 
 use crate::{
+    MonthCode, Sign, TemporalError, TemporalResult, TemporalUnwrap,
     builtins::{
         calendar::CalendarFields,
         core::{
+            Duration, Instant, PlainDate, PlainDateTime, PlainTime,
             calendar::Calendar,
             duration::normalized::{InternalDurationRecord, TimeDuration},
             time_zone::{TimeZone, UtcOffset},
-            Duration, Instant, PlainDate, PlainDateTime, PlainTime,
         },
     },
     error::ErrorMessage,
@@ -24,8 +25,8 @@ use crate::{
         RoundingIncrement, RoundingMode, RoundingOptions, ToStringRoundingOptions, Unit, UnitGroup,
     },
     parsers::{
-        intermediates::ParsedZonedDateTime, FormattableOffset, FormattableTime, IxdtfStringBuilder,
-        Precision,
+        FormattableOffset, FormattableTime, IxdtfStringBuilder, Precision,
+        intermediates::ParsedZonedDateTime,
     },
     partial::PartialTime,
     primitive::FiniteF64,
@@ -33,7 +34,6 @@ use crate::{
     rounding::IncrementRounder,
     temporal_assert,
     unix_time::EpochNanoseconds,
-    MonthCode, Sign, TemporalError, TemporalResult, TemporalUnwrap,
 };
 
 #[cfg(test)]

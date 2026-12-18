@@ -1,4 +1,4 @@
-use databake::{quote, Bake};
+use databake::{Bake, quote};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     fmt::Write as _,
@@ -6,7 +6,7 @@ use std::{
     io::{self, BufWriter, Write},
     path::Path,
 };
-use timezone_provider::{experimental_tzif::ZoneInfoProvider, IanaIdentifierNormalizer};
+use timezone_provider::{IanaIdentifierNormalizer, experimental_tzif::ZoneInfoProvider};
 
 trait BakedDataProvider {
     fn write_data(&self, data_path: &Path) -> io::Result<()>;

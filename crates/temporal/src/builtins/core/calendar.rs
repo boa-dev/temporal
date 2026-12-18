@@ -4,25 +4,26 @@
 //! Temporal compatible calendar implementations.
 
 use crate::{
+    TemporalError, TemporalResult,
     builtins::core::{
-        duration::DateDuration, Duration, PlainDate, PlainDateTime, PlainMonthDay, PlainYearMonth,
+        Duration, PlainDate, PlainDateTime, PlainMonthDay, PlainYearMonth, duration::DateDuration,
     },
     error::ErrorMessage,
     iso::IsoDate,
     options::{Overflow, Unit},
     parsers::TemporalEncoding,
-    TemporalError, TemporalResult,
 };
 use core::str::FromStr;
 
 use icu_calendar::{
+    AnyCalendar, AnyCalendarKind, Calendar as IcuCalendar, Iso, Ref,
     cal::{
         Buddhist, ChineseTraditional, Coptic, Ethiopian, EthiopianEraStyle, Hebrew, Hijri, Indian,
         Japanese, KoreanTraditional, Persian, Roc,
     },
-    AnyCalendar, AnyCalendarKind, Calendar as IcuCalendar, Iso, Ref,
 };
 use icu_calendar::{
+    Gregorian,
     cal::{HijriTabularEpoch, HijriTabularLeapYears},
     options::DateDurationUnit as IcuUnit,
     options::{
@@ -32,7 +33,6 @@ use icu_calendar::{
     preferences::CalendarAlgorithm,
     types::DateDuration as IcuDateDuration,
     types::DateFields,
-    Gregorian,
 };
 use icu_locale_core::extensions::unicode::Value;
 use tinystr::TinyAsciiStr;
@@ -43,9 +43,9 @@ mod fields;
 mod types;
 
 pub use fields::{CalendarFields, YearMonthCalendarFields};
+pub(crate) use types::ResolutionType;
 #[cfg(test)]
 pub(crate) use types::month_to_month_code;
-pub(crate) use types::ResolutionType;
 pub use types::{MonthCode, ResolvedIsoFields};
 
 /// The core `Calendar` type for `temporal`
@@ -231,7 +231,7 @@ impl TryFrom<Unit> for IcuUnit {
             Unit::Year => IcuUnit::Years,
             _ => {
                 return Err(TemporalError::r#type()
-                    .with_message("Found time unit when computing CalendarDateUntil."))
+                    .with_message("Found time unit when computing CalendarDateUntil."));
             }
         })
     }
@@ -293,13 +293,13 @@ impl Calendar {
     /// Returns whether the current calendar is `ISO`
     #[inline]
     pub fn is_iso(&self) -> bool {
-        matches!(self.0 .0, AnyCalendar::Iso(_))
+        matches!(self.0.0, AnyCalendar::Iso(_))
     }
 
     /// Returns the kind of this calendar
     #[inline]
     pub fn kind(&self) -> AnyCalendarKind {
-        self.0 .0.kind()
+        self.0.0.kind()
     }
 
     /// `CalendarDateFromFields`
@@ -1053,29 +1053,25 @@ mod tests {
         let calendar = Calendar::default();
 
         for test in tests {
-            let first = IsoDate::new_unchecked(test.0 .0, test.0 .1, test.0 .2);
-            let second = IsoDate::new_unchecked(test.1 .0, test.1 .1, test.1 .2);
+            let first = IsoDate::new_unchecked(test.0.0, test.0.1, test.0.2);
+            let second = IsoDate::new_unchecked(test.1.0, test.1.1, test.1.2);
             let result = calendar.date_until(&first, &second, Unit::Year).unwrap();
             assert_eq!(
                 result.years() as i32,
-                test.2 .0,
+                test.2.0,
                 "year failed for test \"{test:?}\""
             );
             assert_eq!(
                 result.months() as i32,
-                test.2 .1,
+                test.2.1,
                 "months failed for test \"{test:?}\""
             );
             assert_eq!(
                 result.weeks() as i32,
-                test.2 .2,
+                test.2.2,
                 "weeks failed for test \"{test:?}\""
             );
-            assert_eq!(
-                result.days(),
-                test.2 .3,
-                "days failed for test \"{test:?}\""
-            );
+            assert_eq!(result.days(), test.2.3, "days failed for test \"{test:?}\"");
         }
     }
 
@@ -1105,10 +1101,10 @@ mod tests {
 
         for cal in ["islamic", "islamic-rgsa"] {
             assert!(PlainDate::from_utf8(format!("2024-01-01[u-ca={cal}]").as_bytes()).is_err());
-            assert!(PlainDateTime::from_utf8(
-                format!("2024-01-01T00:00:00[u-ca={cal}]").as_bytes()
-            )
-            .is_err());
+            assert!(
+                PlainDateTime::from_utf8(format!("2024-01-01T00:00:00[u-ca={cal}]").as_bytes())
+                    .is_err()
+            );
             assert!(
                 PlainYearMonth::from_utf8(format!("2024-01-01[u-ca={cal}]").as_bytes()).is_err()
             );

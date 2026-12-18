@@ -6,7 +6,7 @@
 use core::str::FromStr;
 
 use crate::CompiledNormalizer;
-use crate::{epoch_nanoseconds::EpochNanoseconds, TimeZoneProviderError};
+use crate::{TimeZoneProviderError, epoch_nanoseconds::EpochNanoseconds};
 use alloc::borrow::Cow;
 use temporal_utils as utils;
 
