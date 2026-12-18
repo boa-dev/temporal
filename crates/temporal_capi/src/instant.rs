@@ -8,7 +8,7 @@ pub mod ffi {
     use alloc::boxed::Box;
     use alloc::string::String;
     use core::str::FromStr;
-    use diplomat_runtime::{DiplomatUnvalidatedUtf16, DiplomatUnvalidatedUtf8};
+    use diplomat_runtime::{DiplomatUnvalidatedUtf8, DiplomatUnvalidatedUtf16};
 
     use crate::options::ffi::ToStringRoundingOptions;
     use crate::provider::ffi::Provider;
@@ -190,11 +190,7 @@ impl From<ffi::I128Nanoseconds> for i128 {
         // Stick them together
         let total = ((ns_high << 64) + ns.low as u128) as i128;
         // Reintroduce the sign
-        if is_neg {
-            -total
-        } else {
-            total
-        }
+        if is_neg { -total } else { total }
     }
 }
 

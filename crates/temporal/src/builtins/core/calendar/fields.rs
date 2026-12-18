@@ -1,8 +1,8 @@
 use tinystr::TinyAsciiStr;
 
 use crate::{
-    error::ErrorMessage, Calendar, MonthCode, PlainDate, PlainDateTime, PlainMonthDay,
-    PlainYearMonth, TemporalError, TemporalResult,
+    Calendar, MonthCode, PlainDate, PlainDateTime, PlainMonthDay, PlainYearMonth, TemporalError,
+    TemporalResult, error::ErrorMessage,
 };
 use core::ops::Range;
 
@@ -61,15 +61,15 @@ impl CalendarFields {
         // No calendars have eras offset more than 6000 years from the ISO epoch,
         // and we generously round it up to ±300k
         const ROUGH_YEAR_RANGE: Range<i32> = -300000..300000;
-        if let Some(year) = self.year {
-            if !ROUGH_YEAR_RANGE.contains(&year) {
-                return Err(TemporalError::range().with_enum(ErrorMessage::DateOutOfRange));
-            }
+        if let Some(year) = self.year
+            && !ROUGH_YEAR_RANGE.contains(&year)
+        {
+            return Err(TemporalError::range().with_enum(ErrorMessage::DateOutOfRange));
         }
-        if let Some(era_year) = self.era_year {
-            if !ROUGH_YEAR_RANGE.contains(&era_year) {
-                return Err(TemporalError::range().with_enum(ErrorMessage::DateOutOfRange));
-            }
+        if let Some(era_year) = self.era_year
+            && !ROUGH_YEAR_RANGE.contains(&era_year)
+        {
+            return Err(TemporalError::range().with_enum(ErrorMessage::DateOutOfRange));
         }
         Ok(())
     }

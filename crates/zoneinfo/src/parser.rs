@@ -9,9 +9,9 @@ use core::{
 use alloc::{borrow::ToOwned, string::String, vec, vec::Vec};
 
 use crate::{
+    ZoneInfoData, ZoneTabEntry,
     rule::{Rule, Rules},
     zone::ZoneRecord,
-    ZoneInfoData, ZoneTabEntry,
 };
 
 /// The zoneinfo parsing error

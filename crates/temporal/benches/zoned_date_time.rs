@@ -6,9 +6,9 @@
 //! getters should approach; the construction and arithmetic rows guard against
 //! moving that cost onto paths that never read a field.
 
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
-use temporal::options::{Disambiguation, OffsetDisambiguation};
+use criterion::{Criterion, black_box, criterion_group, criterion_main};
 use temporal::TimeZone;
+use temporal::options::{Disambiguation, OffsetDisambiguation};
 use temporal::{Duration, PlainDateTime, ZonedDateTime};
 
 /// An IXDTF string carrying both an offset and an IANA annotation, which is the

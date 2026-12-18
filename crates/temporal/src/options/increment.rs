@@ -1,4 +1,4 @@
-use core::num::{NonZeroU128, NonZeroU32};
+use core::num::{NonZeroU32, NonZeroU128};
 
 use crate::{TemporalError, TemporalResult};
 use num_traits::float::FloatCore;

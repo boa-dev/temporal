@@ -5,16 +5,16 @@ use core::{cmp::Ordering, ops::Range};
 use super::COMPILED_ZONEINFO_PROVIDER;
 
 use crate::{
+    TimeZoneProviderError,
     common::{
         DstTransitionInfoForYear, LocalTimeRecordResult, TimeZoneTransitionInfo, TransitionKind,
     },
-    epoch_nanoseconds::{seconds_to_nanoseconds, EpochNanoseconds, NS_IN_S},
+    epoch_nanoseconds::{EpochNanoseconds, NS_IN_S, seconds_to_nanoseconds},
     experimental_tzif::{LocalTimeRecord, ZeroTzif},
     provider::{
         CandidateEpochNanoseconds, EpochNanosecondsAndOffset, GapEntryOffsets, ResolvedId,
         TimeZoneProviderResult, TimeZoneResolver, TransitionDirection, UtcOffsetSeconds,
     },
-    TimeZoneProviderError,
 };
 use temporal_utils as utils;
 use zerofrom::ZeroFrom;
@@ -51,20 +51,8 @@ impl TimeZoneResolver for ZeroCompiledZoneInfo {
         let tzif = self.zero_tzif(identifier)?;
 
         let epoch_nanos = (local_datetime).as_nanoseconds();
-        let mut seconds = (epoch_nanos.0 / NS_IN_S) as i64;
-
-        // We just rounded our ns value to seconds.
-        // This is fine for positive ns: timezones do not transition at sub-second offsets,
-        // so the offset at N seconds is always the offset at N.0001 seconds.
-        //
-        // However, for negative epochs, the offset at -N seconds might be different
-        // from that at -N.001 seconds. Instead, we calculate the offset at (-N-1) seconds.
-        if seconds < 0 {
-            let remainder = epoch_nanos.0 % NS_IN_S;
-            if remainder != 0 {
-                seconds -= 1;
-            }
-        }
+        // Transitions are on whole seconds; floor so that -1 ns falls in second -1, not 0.
+        let seconds = epoch_nanos.0.div_euclid(NS_IN_S) as i64;
 
         let local_time_record_result = tzif.search_candidate_offset(seconds)?;
         let result = match local_time_record_result {
@@ -103,14 +91,8 @@ impl TimeZoneResolver for ZeroCompiledZoneInfo {
     ) -> TimeZoneProviderResult<crate::provider::UtcOffsetSeconds> {
         let tzif = self.zero_tzif(identifier)?;
 
-        let mut seconds = (epoch_nanoseconds / NS_IN_S) as i64;
-        // The rounding is inexact. Transitions are only at second
-        // boundaries, so the offset at N s is the same as the offset at N.001,
-        // but the offset at -Ns is not the same as the offset at -N.001,
-        // the latter matches -N - 1 s instead.
-        if seconds < 0 && epoch_nanoseconds % NS_IN_S != 0 {
-            seconds -= 1;
-        }
+        // Transitions are on whole seconds; floor so that -1 ns falls in second -1, not 0.
+        let seconds = epoch_nanoseconds.div_euclid(NS_IN_S) as i64;
         tzif.get(seconds).map(|t| t.offset)
     }
 
@@ -419,10 +401,10 @@ impl<'data> ZeroTzif<'data> {
         // Antarctica/Troll is an example of a timezone that has a posix string
         // but no meaningful previous transitions.
         let mut epoch_seconds_for_year_calculation = epoch_seconds;
-        if let Some(last_tzif_transition) = last_tzif_transition {
-            if epoch_seconds < last_tzif_transition {
-                epoch_seconds_for_year_calculation = last_tzif_transition;
-            }
+        if let Some(last_tzif_transition) = last_tzif_transition
+            && epoch_seconds < last_tzif_transition
+        {
+            epoch_seconds_for_year_calculation = last_tzif_transition;
         }
         let year = utils::epoch_time_to_iso_year(epoch_seconds_for_year_calculation * 1000);
 

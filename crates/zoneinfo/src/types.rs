@@ -269,8 +269,8 @@ mod tests {
     use alloc::borrow::ToOwned;
 
     use super::{
-        zone::{AbbreviationFormat, FormattableAbbr},
         Sign, Time,
+        zone::{AbbreviationFormat, FormattableAbbr},
     };
 
     #[test]

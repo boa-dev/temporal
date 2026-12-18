@@ -2,7 +2,7 @@
 
 use core::cmp::Ordering;
 
-use crate::{error::ErrorMessage, TemporalError, TemporalResult};
+use crate::{TemporalError, TemporalResult, error::ErrorMessage};
 use num_traits::float::FloatCore;
 use num_traits::{AsPrimitive, FromPrimitive, PrimInt};
 

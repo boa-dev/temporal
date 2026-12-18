@@ -1,4 +1,4 @@
-use crate::{builtins::TZ_PROVIDER, PlainDate, PlainTime, TemporalResult, TimeZone};
+use crate::{PlainDate, PlainTime, TemporalResult, TimeZone, builtins::TZ_PROVIDER};
 
 impl PlainDate {
     /// Converts a `Date` to a `ZonedDateTime` in the UTC time zone.

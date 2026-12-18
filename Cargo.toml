@@ -8,7 +8,7 @@ members = [
 ]
 
 [workspace.package]
-edition = "2021"
+edition = "2024"
 version = "0.2.6"
 rust-version = "1.95.0"
 authors = ["boa-dev"]

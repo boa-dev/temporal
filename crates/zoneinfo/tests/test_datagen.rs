@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::{format, fs::read_to_string, path::Path, string::String, vec::Vec};
-use zoneinfo_rs::{compiler::CompiledTransitions, ZoneInfoCompiler, ZoneInfoData};
+use zoneinfo_rs::{ZoneInfoCompiler, ZoneInfoData, compiler::CompiledTransitions};
 
 #[derive(Debug, Serialize, Deserialize)]
 struct TzifTestData {

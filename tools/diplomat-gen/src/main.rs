@@ -19,7 +19,7 @@ fn main() -> std::io::Result<()> {
     library_config.shared_config.lib_name = Some("temporal".into());
 
     for lang in LANGUAGES {
-        diplomat_tool::gen(
+        diplomat_tool::r#gen(
             &capi.join("src/lib.rs"),
             lang,
             &{
@@ -27,10 +27,10 @@ fn main() -> std::io::Result<()> {
                 if lang == "cpp" {
                     include = include.join("temporal");
                 }
-                if let Err(err) = std::fs::remove_dir_all(&include) {
-                    if err.kind() != io::ErrorKind::NotFound {
-                        return Err(err);
-                    }
+                if let Err(err) = std::fs::remove_dir_all(&include)
+                    && err.kind() != io::ErrorKind::NotFound
+                {
+                    return Err(err);
                 }
                 std::fs::create_dir(&include)?;
                 include

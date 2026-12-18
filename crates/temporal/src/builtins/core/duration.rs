@@ -1,6 +1,7 @@
 //! This module implements `Duration` along with it's methods and components.
 
 use crate::{
+    NS_PER_DAY, Sign, TemporalError, TemporalResult,
     builtins::core::{PlainDateTime, PlainTime},
     error::ErrorMessage,
     iso::{IsoDateTime, IsoTime},
@@ -12,12 +13,12 @@ use crate::{
     parsers::{FormattableDateDuration, FormattableDuration, FormattableTimeDuration, Precision},
     primitive::FiniteF64,
     provider::TimeZoneProvider,
-    temporal_assert, Sign, TemporalError, TemporalResult, NS_PER_DAY,
+    temporal_assert,
 };
 use alloc::string::String;
 use core::{cmp::Ordering, str::FromStr};
 use ixdtf::{
-    encoding::{Utf16, Utf8},
+    encoding::{Utf8, Utf16},
     records::Fraction,
     records::TimeDurationRecord,
 };
@@ -875,21 +876,19 @@ impl Duration {
         // 11. Let duration2 be ToInternalDurationRecord(two).
         let duration_two = other.to_internal_duration_record();
         // 12. If zonedRelativeTo is not undefined, and either UnitCategory(largestUnit1) or UnitCategory(largestUnit2) is date, then
-        if let Some(RelativeTo::ZonedDateTime(zdt)) = relative_to.as_ref() {
-            if largest_unit_1.is_date_unit() || largest_unit_2.is_date_unit() {
-                // a. Let timeZone be zonedRelativeTo.[[TimeZone]].
-                // b. Let calendar be zonedRelativeTo.[[Calendar]].
-                // c. Let after1 be ? AddZonedDateTime(zonedRelativeTo.[[EpochNanoseconds]], timeZone, calendar, duration1, constrain).
-                // d. Let after2 be ? AddZonedDateTime(zonedRelativeTo.[[EpochNanoseconds]], timeZone, calendar, duration2, constrain).
-                let after1 =
-                    zdt.add_zoned_date_time(duration_one, Overflow::Constrain, provider)?;
-                let after2 =
-                    zdt.add_zoned_date_time(duration_two, Overflow::Constrain, provider)?;
-                // e. If after1 > after2, return 1𝔽.
-                // f. If after1 < after2, return -1𝔽.
-                // g. Return +0𝔽.
-                return Ok(after1.cmp(&after2));
-            }
+        if let Some(RelativeTo::ZonedDateTime(zdt)) = relative_to.as_ref()
+            && (largest_unit_1.is_date_unit() || largest_unit_2.is_date_unit())
+        {
+            // a. Let timeZone be zonedRelativeTo.[[TimeZone]].
+            // b. Let calendar be zonedRelativeTo.[[Calendar]].
+            // c. Let after1 be ? AddZonedDateTime(zonedRelativeTo.[[EpochNanoseconds]], timeZone, calendar, duration1, constrain).
+            // d. Let after2 be ? AddZonedDateTime(zonedRelativeTo.[[EpochNanoseconds]], timeZone, calendar, duration2, constrain).
+            let after1 = zdt.add_zoned_date_time(duration_one, Overflow::Constrain, provider)?;
+            let after2 = zdt.add_zoned_date_time(duration_two, Overflow::Constrain, provider)?;
+            // e. If after1 > after2, return 1𝔽.
+            // f. If after1 < after2, return -1𝔽.
+            // g. Return +0𝔽.
+            return Ok(after1.cmp(&after2));
         }
         // 13. If IsCalendarUnit(largestUnit1) is true or IsCalendarUnit(largestUnit2) is true, then
         let (days1, days2) =

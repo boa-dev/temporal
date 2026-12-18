@@ -241,9 +241,10 @@ fn duration_max_safe() {
         /* ns = */ 463_129_088,
     )
     .unwrap();
-    assert!(d
-        .round_with_provider(options, None, &NeverProvider::default())
-        .is_err());
+    assert!(
+        d.round_with_provider(options, None, &NeverProvider::default())
+            .is_err()
+    );
 
     options.largest_unit = Some(Unit::Microsecond);
     let _ = d
@@ -262,9 +263,10 @@ fn duration_max_safe() {
         0,
     )
     .unwrap();
-    assert!(d
-        .round_with_provider(options, None, &NeverProvider::default())
-        .is_err());
+    assert!(
+        d.round_with_provider(options, None, &NeverProvider::default())
+            .is_err()
+    );
 
     options.largest_unit = Some(Unit::Millisecond);
     let _ = d
@@ -349,9 +351,9 @@ fn duration_round_negative() {
 #[test]
 #[cfg(feature = "compiled_data")]
 fn test_duration_compare() {
+    use crate::ZonedDateTime;
     use crate::builtins::FS_TZ_PROVIDER;
     use crate::options::{OffsetDisambiguation, RelativeTo};
-    use crate::ZonedDateTime;
     use alloc::string::ToString;
     // TODO(#199): Make this work with Windows
     // This should also ideally use the compiled data APIs and live under builtins/compiled
@@ -617,8 +619,8 @@ fn out_of_bounds_duration_no_crash() {
 #[test]
 #[cfg(feature = "compiled_data")]
 fn test_exact_multiple_of_larger_unit_plaindate() {
-    use crate::options::RoundingMode;
     use crate::PlainDate;
+    use crate::options::RoundingMode;
 
     let relative_to = PlainDate::try_new_iso(2012, 1, 1).unwrap();
 

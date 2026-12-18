@@ -1,12 +1,12 @@
+use crate::TemporalResult;
 use crate::builtins::Now;
 use crate::host::HostClock;
 use crate::host::HostHooks;
 use crate::host::HostTimeZone;
-use crate::TemporalResult;
 
-use crate::unix_time::EpochNanoseconds;
 use crate::TemporalError;
 use crate::TimeZone;
+use crate::unix_time::EpochNanoseconds;
 use timezone_provider::provider::TimeZoneProvider;
 use web_time::{SystemTime, UNIX_EPOCH};
 
