@@ -55,8 +55,8 @@ zoneinfo64 = "0.3.0"
 ixdtf = "0.6.4"
 
 # Diplomat
-diplomat-tool = { git = "https://github.com/rust-diplomat/diplomat", rev = "2fb4658b781d99d0db1d72d0753c56384fe6dcee", default-features = false }
-diplomat-runtime = { git = "https://github.com/rust-diplomat/diplomat", rev = "2fb4658b781d99d0db1d72d0753c56384fe6dcee", default-features = false }
-diplomat = { git = "https://github.com/rust-diplomat/diplomat", rev = "2fb4658b781d99d0db1d72d0753c56384fe6dcee", default-features = false }
+diplomat-tool = { version = "0.18.0", default-features = false }
+diplomat-runtime = { version = "0.16.2", default-features = false }
+diplomat = { version = "0.18.0", default-features = false }
 
 
