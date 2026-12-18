@@ -14,7 +14,7 @@ pub mod ffi {
     use alloc::string::String;
     use core::str::FromStr;
     use diplomat_runtime::{DiplomatOption, DiplomatWrite};
-    use diplomat_runtime::{DiplomatStr, DiplomatStr16};
+    use diplomat_runtime::{DiplomatUnvalidatedUtf16, DiplomatUnvalidatedUtf8};
     use writeable::Writeable;
 
     #[diplomat::opaque]
@@ -116,13 +116,13 @@ pub mod ffi {
                 .map_err(Into::into)
         }
 
-        pub fn from_utf8(s: &DiplomatStr) -> Result<Box<Self>, TemporalError> {
+        pub fn from_utf8(s: &DiplomatUnvalidatedUtf8) -> Result<Box<Self>, TemporalError> {
             temporal::PlainTime::from_utf8(s)
                 .map(|c| Box::new(Self(c)))
                 .map_err(Into::into)
         }
 
-        pub fn from_utf16(s: &DiplomatStr16) -> Result<Box<Self>, TemporalError> {
+        pub fn from_utf16(s: &DiplomatUnvalidatedUtf16) -> Result<Box<Self>, TemporalError> {
             // TODO(#275) This should not need to convert
             let s = String::from_utf16(s).map_err(|_| temporal::TemporalError::range())?;
             temporal::PlainTime::from_str(&s)

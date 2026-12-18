@@ -3,8 +3,7 @@
 pub mod ffi {
     use crate::error::ffi::TemporalError;
     use alloc::boxed::Box;
-    use diplomat_runtime::DiplomatStr;
-    use icu_calendar::preferences::CalendarAlgorithm;
+    use diplomat_runtime::DiplomatUnvalidatedUtf8;
 
     #[diplomat::enum_convert(icu_calendar::AnyCalendarKind, needs_wildcard)]
     pub enum AnyCalendarKind {
@@ -28,27 +27,19 @@ pub mod ffi {
     }
 
     impl AnyCalendarKind {
-        pub fn get_for_str(s: &DiplomatStr) -> Option<Self> {
-            let value = icu_locale_core::extensions::unicode::Value::try_from_utf8(s).ok()?;
-            let algorithm = CalendarAlgorithm::try_from(&value).ok()?;
-            match icu_calendar::AnyCalendarKind::try_from(algorithm) {
-                // islamic-rgsa / simulated-mecca is supported by ICU4X but not Temporal
-                Ok(icu_calendar::AnyCalendarKind::HijriSimulatedMecca) => None,
-                Ok(c) => Some(c.into()),
-                Err(()) => None,
-            }
+        pub fn get_for_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
+            temporal::Calendar::try_from_utf8(s)
+                .ok()
+                .map(|c| c.kind().into())
         }
 
         // https://tc39.es/proposal-temporal/#sec-temporal-parsetemporalcalendarstring
-        pub fn parse_temporal_calendar_string(s: &DiplomatStr) -> Option<Self> {
+        pub fn parse_temporal_calendar_string(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             use temporal::parsers::{TemporalParser, Utf8};
-
-            // Not `parse_calendar`: `Calendar` maps the calendars Temporal does not
-            // support onto ISO, which would hide them from `get_for_str`.
-            match TemporalParser::<Utf8>::from_utf8(s).parse_calendar_identifier() {
-                Some(identifier) => Self::get_for_str(identifier),
-                None => Some(AnyCalendarKind::Iso),
-            }
+            TemporalParser::<Utf8>::from_utf8(s)
+                .parse_calendar()
+                .ok()
+                .map(|c| c.kind().into())
         }
     }
 
@@ -63,7 +54,7 @@ pub mod ffi {
             Box::new(Calendar(temporal::Calendar::new(kind.into())))
         }
 
-        pub fn from_utf8(s: &DiplomatStr) -> Result<Box<Self>, TemporalError> {
+        pub fn from_utf8(s: &DiplomatUnvalidatedUtf8) -> Result<Box<Self>, TemporalError> {
             temporal::Calendar::try_from_utf8(s)
                 .map(|c| Box::new(Calendar(c)))
                 .map_err(Into::into)
@@ -81,5 +72,64 @@ pub mod ffi {
         pub fn kind(&self) -> AnyCalendarKind {
             self.0.kind().into()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ffi::AnyCalendarKind;
+
+    #[test]
+    fn calendar_str_parsing_consistency() {
+        for invalid in [
+            b"islamic".as_slice(),
+            b"ISLAMIC",
+            b"islamic-rgsa",
+            b"2024-01-01[u-ca=islamic]",
+            b"2024-01-01[u-ca=islamic-rgsa]",
+        ] {
+            assert!(AnyCalendarKind::get_for_str(invalid).is_none());
+            assert!(AnyCalendarKind::parse_temporal_calendar_string(invalid).is_none());
+        }
+
+        for (valid, expected) in [
+            (
+                b"islamic-civil".as_slice(),
+                icu_calendar::AnyCalendarKind::HijriTabularTypeIIFriday,
+            ),
+            (
+                b"ISLAMIC-CIVIL",
+                icu_calendar::AnyCalendarKind::HijriTabularTypeIIFriday,
+            ),
+            (
+                b"islamicc",
+                icu_calendar::AnyCalendarKind::HijriTabularTypeIIFriday,
+            ),
+            (
+                b"ethiopic-amete-alem",
+                icu_calendar::AnyCalendarKind::EthiopianAmeteAlem,
+            ),
+        ] {
+            assert_eq!(
+                AnyCalendarKind::get_for_str(valid).map(icu_calendar::AnyCalendarKind::from),
+                Some(expected)
+            );
+            assert_eq!(
+                AnyCalendarKind::parse_temporal_calendar_string(valid)
+                    .map(icu_calendar::AnyCalendarKind::from),
+                Some(expected)
+            );
+        }
+
+        assert_eq!(
+            AnyCalendarKind::parse_temporal_calendar_string(b"2024-01-01[u-ca=islamicc]")
+                .map(icu_calendar::AnyCalendarKind::from),
+            Some(icu_calendar::AnyCalendarKind::HijriTabularTypeIIFriday)
+        );
+        assert_eq!(
+            AnyCalendarKind::parse_temporal_calendar_string(b"2024-01-01")
+                .map(icu_calendar::AnyCalendarKind::from),
+            Some(icu_calendar::AnyCalendarKind::Iso)
+        );
     }
 }

@@ -118,9 +118,9 @@ public:
 
   inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> start_of_day_with_provider(const temporal::Provider& p) const;
 
-  inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> get_time_zone_transition(temporal::TransitionDirection direction) const;
+  inline temporal::diplomat::result<temporal::diplomat::maybe_null<std::unique_ptr<temporal::ZonedDateTime>>, temporal::TemporalError> get_time_zone_transition(temporal::TransitionDirection direction) const;
 
-  inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> get_time_zone_transition_with_provider(temporal::TransitionDirection direction, const temporal::Provider& p) const;
+  inline temporal::diplomat::result<temporal::diplomat::maybe_null<std::unique_ptr<temporal::ZonedDateTime>>, temporal::TemporalError> get_time_zone_transition_with_provider(temporal::TransitionDirection direction, const temporal::Provider& p) const;
 
   inline temporal::diplomat::result<double, temporal::TemporalError> hours_in_day() const;
 
@@ -142,9 +142,9 @@ public:
 
   inline std::unique_ptr<temporal::ZonedDateTime> with_calendar(temporal::AnyCalendarKind calendar) const;
 
-  inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> with_plain_time(const temporal::PlainTime* time) const;
+  inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> with_plain_time(temporal::diplomat::maybe_null<const temporal::PlainTime*> time) const;
 
-  inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> with_plain_time_and_provider(const temporal::PlainTime* time, const temporal::Provider& p) const;
+  inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> with_plain_time_and_provider(temporal::diplomat::maybe_null<const temporal::PlainTime*> time, const temporal::Provider& p) const;
 
   inline temporal::diplomat::result<std::unique_ptr<temporal::ZonedDateTime>, temporal::TemporalError> add(const temporal::Duration& duration, std::optional<temporal::ArithmeticOverflow> overflow) const;
 

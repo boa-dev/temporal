@@ -16,7 +16,7 @@ int main() {
 
     PlainDate *date = result.ok;
     char formatted[40];
-    DiplomatWrite write = diplomat_simple_write(formatted, 40);
+    DiplomatWrite write = diplomat_array_write_create(formatted, 40);
 
     temporal_PlainDate_to_ixdtf_string(date, DisplayCalendar_Always, &write);
     if (write.grow_failed) {
