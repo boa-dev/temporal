@@ -37,5 +37,11 @@ zoneinfo64_with_icu4x_normalizer = [
     "dep:icu_time",
 ]
 
+[package.metadata.cargo-all-features]
+# `zoneinfo64_with_icu4x_normalizer` implies `zoneinfo64`.
+skip_feature_sets = [
+    ["zoneinfo64_with_icu4x_normalizer", "zoneinfo64"],
+]
+
 [package.metadata.docs.rs]
 all-features = true
