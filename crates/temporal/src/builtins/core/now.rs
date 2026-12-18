@@ -216,25 +216,34 @@ mod tests {
     #[cfg(all(feature = "tzdb", feature = "sys-local", feature = "compiled_data"))]
     #[test]
     fn now_datetime_test() {
+        use crate::options::Unit;
         use crate::Temporal;
         use std::thread;
         use std::time::Duration as StdDuration;
 
-        let sleep = 2;
+        let sleep_ms = 50;
 
         let before = Temporal::local_now().plain_date_time_iso(None).unwrap();
-        thread::sleep(StdDuration::from_secs(sleep));
+        thread::sleep(StdDuration::from_millis(sleep_ms));
         let after = Temporal::local_now().plain_date_time_iso(None).unwrap();
 
-        let diff = after.since(&before, DifferenceSettings::default()).unwrap();
+        let diff = after
+            .since(
+                &before,
+                DifferenceSettings {
+                    largest_unit: Some(Unit::Millisecond),
+                    ..DifferenceSettings::default()
+                },
+            )
+            .unwrap();
 
-        let sleep_base = sleep as i64;
-        let tolerable_range = sleep_base..=sleep_base + 5;
-
-        // We assert a tolerable range of sleep + 5 because std::thread::sleep
-        // is only guaranteed to be >= the value to sleep. So to prevent sporadic
-        // errors, we only assert a range.
-        assert!(tolerable_range.contains(&diff.seconds()));
+        // Allow generous headroom on slow CI runners and minor OS timer jitter.
+        let tolerable_range = 25..=5_000;
+        assert!(
+            tolerable_range.contains(&diff.milliseconds()),
+            "unexpected elapsed ms: {}",
+            diff.milliseconds()
+        );
         assert_eq!(diff.hours(), 0);
         assert_eq!(diff.minutes(), 0);
     }

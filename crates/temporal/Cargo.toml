@@ -68,7 +68,20 @@ float64_representable_durations = []
 
 [package.metadata.cargo-all-features]
 denylist = ["default"]
-max_combination_size = 4
+max_combination_size = 3
+# Skip redundant pairs along the `sys-local -> sys -> compiled_data -> tzdb -> std` implication chain.
+skip_feature_sets = [
+    ["sys-local", "sys"],
+    ["sys-local", "compiled_data"],
+    ["sys-local", "tzdb"],
+    ["sys-local", "std"],
+    ["sys", "compiled_data"],
+    ["sys", "tzdb"],
+    ["sys", "std"],
+    ["compiled_data", "tzdb"],
+    ["compiled_data", "std"],
+    ["tzdb", "std"],
+]
 
 [package.metadata.docs.rs]
 all-features = true

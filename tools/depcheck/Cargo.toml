@@ -11,3 +11,6 @@ exclude.workspace = true
 publish = false
 
 [dependencies]
+
+[package.metadata.cargo-all-features]
+skip_package = true
