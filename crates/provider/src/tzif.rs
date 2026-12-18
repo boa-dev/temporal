@@ -815,14 +815,27 @@ pub type CompiledTzdbProvider =
 /// use pure compiled data (<https://github.com/boa-dev/temporal/pull/264>)
 pub type FsTzdbProvider = NormalizerAndResolver<CompiledNormalizer, TzdbResolver<FsTzdbResolver>>;
 
+#[derive(Debug, Default)]
+struct TzdbCache {
+    ids: BTreeMap<String, ResolvedId>,
+    entries: Vec<Tzif>,
+}
+
+impl TzdbCache {
+    fn get(&self, id: ResolvedId) -> TimeZoneProviderResult<&Tzif> {
+        self.entries.get(id.0).ok_or(TimeZoneProviderError::Assert(
+            "Time zone identifier does not exist.",
+        ))
+    }
+}
+
 /// [`TimeZoneResolver`] that uses compiled data.
 ///
 /// Currently uses jiff_tzdb and performs parsing; will eventually
 /// use pure compiled data (<https://github.com/boa-dev/temporal/pull/264>)
 #[derive(Debug, Default)]
 pub struct TzdbResolver<Kind> {
-    id_cache: RwLock<BTreeMap<String, ResolvedId>>,
-    cache: RwLock<Vec<Tzif>>,
+    cache: RwLock<TzdbCache>,
     kind: Kind,
 }
 
@@ -929,47 +942,34 @@ impl TzdbResolverBackend for FsTzdbResolver {
 }
 
 impl<Kind> TzdbResolver<Kind> {
-    /// Read access to the internal cache
-    pub fn read_cache(&self) -> TimeZoneProviderResult<RwLockReadGuard<'_, Vec<Tzif>>> {
+    fn read_cache(&self) -> TimeZoneProviderResult<RwLockReadGuard<'_, TzdbCache>> {
         self.cache
             .read()
             .map_err(|_| TimeZoneProviderError::Assert("poisoned RWLock"))
-    }
-
-    /// Get timezone data for a single identifier
-    pub fn get(cache: &[Tzif], id: ResolvedId) -> TimeZoneProviderResult<&Tzif> {
-        // TODO(shark): ideally this should get an read lock of the cache and use `RwLockReadGuard::map`, so we don't need to rely on an external lock
-        // see: https://github.com/rust-lang/rust/issues/117108
-        cache.get(id.0).ok_or(TimeZoneProviderError::Assert(
-            "Time zone identifier does not exist.",
-        ))
     }
 }
 
 impl<Kind: TzdbResolverBackend> TimeZoneResolver for TzdbResolver<Kind> {
     fn get_id(&self, normalized_identifier: &[u8]) -> TimeZoneProviderResult<ResolvedId> {
         let (identifier, tzif_intermediate) = self.kind.get(normalized_identifier)?;
-        if let Some(id) = self
-            .id_cache
-            .read()
-            .map_err(|_| TimeZoneProviderError::Assert("poisoned RWLock"))?
-            .get(identifier)
-        {
-            return Ok(*id);
+        if let Some(&id) = self.read_cache()?.ids.get(identifier) {
+            return Ok(id);
         }
 
-        let mut vec = self
+        // Load outside the cache write lock, then re-check after acquiring it.
+        let tzif = self.kind.load_tzif(tzif_intermediate)?;
+
+        let mut cache = self
             .cache
             .write()
             .map_err(|_| TimeZoneProviderError::Assert("poisoned RWLock"))?;
+        if let Some(&id) = cache.ids.get(identifier) {
+            return Ok(id);
+        }
 
-        let id = ResolvedId(vec.len());
-        vec.push(self.kind.load_tzif(tzif_intermediate)?);
-
-        self.id_cache
-            .write()
-            .map_err(|_| TimeZoneProviderError::Assert("poisoned RWLock"))?
-            .insert(identifier.into(), id);
+        let id = ResolvedId(cache.entries.len());
+        cache.entries.push(tzif);
+        cache.ids.insert(identifier.into(), id);
         Ok(id)
     }
 
@@ -978,9 +978,8 @@ impl<Kind: TzdbResolverBackend> TimeZoneResolver for TzdbResolver<Kind> {
         identifier: ResolvedId,
         local_datetime: IsoDateTime,
     ) -> TimeZoneProviderResult<CandidateEpochNanoseconds> {
-        let cache = self.read_cache()?;
-
-        Self::get(&cache, identifier)?
+        self.read_cache()?
+            .get(identifier)?
             .candidate_nanoseconds_for_local_epoch_nanoseconds(local_datetime)
     }
 
@@ -989,9 +988,8 @@ impl<Kind: TzdbResolverBackend> TimeZoneResolver for TzdbResolver<Kind> {
         identifier: ResolvedId,
         epoch_nanoseconds: i128,
     ) -> TimeZoneProviderResult<UtcOffsetSeconds> {
-        let cache = self.read_cache()?;
-
-        Self::get(&cache, identifier)?
+        self.read_cache()?
+            .get(identifier)?
             .transition_nanoseconds_for_utc_epoch_nanoseconds(epoch_nanoseconds)
     }
 
@@ -1002,11 +1000,9 @@ impl<Kind: TzdbResolverBackend> TimeZoneResolver for TzdbResolver<Kind> {
         epoch_nanoseconds: i128,
         direction: TransitionDirection,
     ) -> TimeZoneProviderResult<Option<EpochNanoseconds>> {
-        let cache = self.read_cache()?;
-
-        let tzif = Self::get(&cache, identifier)?;
-
-        tzif.get_time_zone_transition(epoch_nanoseconds, direction)
+        self.read_cache()?
+            .get(identifier)?
+            .get_time_zone_transition(epoch_nanoseconds, direction)
     }
 }
 
@@ -1559,6 +1555,42 @@ mod tests {
             nanosecond: 0,
         };
         run_disambiguation_logic(before, after, "Australia/Sydney", 39_600, 36_000, &provider);
+    }
+
+    #[test]
+    fn concurrent_get_id_returns_consistent_resolved_id() {
+        use std::sync::Barrier;
+
+        let zones = [b"America/New_York".as_slice(), b"Asia/Kolkata", b"UTC"];
+        for _ in 0..32 {
+            let resolver = TzdbResolver::<CompiledTzdbResolver>::default();
+            let num_threads = 8;
+            let barrier = Barrier::new(num_threads);
+            let ids = std::thread::scope(|s| {
+                let handles: Vec<_> = (0..num_threads)
+                    .map(|_| {
+                        s.spawn(|| {
+                            barrier.wait();
+                            zones
+                                .iter()
+                                .map(|z| resolver.get_id(z).unwrap())
+                                .collect::<Vec<_>>()
+                        })
+                    })
+                    .collect();
+                handles
+                    .into_iter()
+                    .map(|h| h.join().unwrap())
+                    .collect::<Vec<_>>()
+            });
+
+            for thread_ids in &ids[1..] {
+                assert_eq!(thread_ids, &ids[0]);
+            }
+            let cache = resolver.read_cache().unwrap();
+            assert_eq!(cache.entries.len(), zones.len());
+            assert_eq!(cache.ids.len(), zones.len());
+        }
     }
 
     #[test]
