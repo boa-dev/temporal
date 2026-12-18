@@ -23,7 +23,7 @@ pub mod ffi {
     use core::fmt::Write;
     use core::str::FromStr;
     use diplomat_runtime::DiplomatWrite;
-    use diplomat_runtime::{DiplomatStr, DiplomatStr16};
+    use diplomat_runtime::{DiplomatUnvalidatedUtf16, DiplomatUnvalidatedUtf8};
     use writeable::Writeable;
 
     #[diplomat::opaque]
@@ -38,12 +38,12 @@ pub mod ffi {
     pub struct ParsedDateTime(temporal::parsers::intermediates::ParsedDateTime);
 
     impl ParsedDateTime {
-        pub fn from_utf8(s: &DiplomatStr) -> Result<Box<Self>, TemporalError> {
+        pub fn from_utf8(s: &DiplomatUnvalidatedUtf8) -> Result<Box<Self>, TemporalError> {
             temporal::parsers::intermediates::ParsedDateTime::from_utf8(s)
                 .map(|x| Box::new(ParsedDateTime(x)))
                 .map_err(Into::<TemporalError>::into)
         }
-        pub fn from_utf16(s: &DiplomatStr16) -> Result<Box<Self>, TemporalError> {
+        pub fn from_utf16(s: &DiplomatUnvalidatedUtf16) -> Result<Box<Self>, TemporalError> {
             // TODO(#275) This should not need to convert
             let s = String::from_utf16(s).map_err(|_| temporal::TemporalError::range())?;
 
@@ -176,13 +176,13 @@ pub mod ffi {
             ))
         }
 
-        pub fn from_utf8(s: &DiplomatStr) -> Result<Box<Self>, TemporalError> {
+        pub fn from_utf8(s: &DiplomatUnvalidatedUtf8) -> Result<Box<Self>, TemporalError> {
             temporal::PlainDateTime::from_utf8(s)
                 .map(|c| Box::new(Self(c)))
                 .map_err(Into::into)
         }
 
-        pub fn from_utf16(s: &DiplomatStr16) -> Result<Box<Self>, TemporalError> {
+        pub fn from_utf16(s: &DiplomatUnvalidatedUtf16) -> Result<Box<Self>, TemporalError> {
             // TODO(#275) This should not need to convert
             let s = String::from_utf16(s).map_err(|_| temporal::TemporalError::range())?;
             temporal::PlainDateTime::from_str(&s)
