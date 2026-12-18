@@ -83,5 +83,14 @@ serde_json = { version = "1.0.145", optional = true }
 [dev-dependencies]
 icu_time = { workspace = true, features = ["compiled_data"] }
 
+[package.metadata.cargo-all-features]
+max_combination_size = 3
+# Skip redundant pairs where one feature implies another (`datagen -> std + experimental_tzif`, `tzif -> std`).
+skip_feature_sets = [
+    ["datagen", "std"],
+    ["datagen", "experimental_tzif"],
+    ["tzif", "std"],
+]
+
 [package.metadata.docs.rs]
 all-features = true

@@ -12,3 +12,6 @@ publish = false
 
 [dependencies]
 diplomat-tool.workspace = true
+
+[package.metadata.cargo-all-features]
+skip_package = true
