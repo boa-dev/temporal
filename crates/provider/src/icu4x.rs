@@ -1,11 +1,11 @@
 //! ICU4X-backed IANA time zone identifier normalizer.
 
 use alloc::borrow::Cow;
-use icu_time::zone::iana::{IanaParser, IanaParserExtended, IanaParserExtendedBorrowed};
 use icu_time::TimeZone;
+use icu_time::zone::iana::{IanaParser, IanaParserExtended, IanaParserExtendedBorrowed};
 
-use crate::provider::{StrTimeZoneNormalizer, TimeZoneProviderResult};
 use crate::TimeZoneProviderError;
+use crate::provider::{StrTimeZoneNormalizer, TimeZoneProviderResult};
 
 /// A [`StrTimeZoneNormalizer`] backed by ICU4X's [`IanaParserExtended`].
 #[derive(Clone, Debug)]
@@ -120,7 +120,7 @@ mod tests {
     #[test]
     fn zoneinfo64_icu4x_provider_distinguishes_aliases() {
         use crate::provider::TimeZoneProvider;
-        use crate::zoneinfo64::{ZoneInfo64Icu4xTzdbProvider, ZONEINFO64_RES_FOR_TESTING};
+        use crate::zoneinfo64::{ZONEINFO64_RES_FOR_TESTING, ZoneInfo64Icu4xTzdbProvider};
 
         let zi_data = zoneinfo64::ZoneInfo64::try_from_u32s(ZONEINFO64_RES_FOR_TESTING).unwrap();
         let provider = ZoneInfo64Icu4xTzdbProvider::new(

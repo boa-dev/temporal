@@ -5,16 +5,16 @@ use core::{cmp::Ordering, ops::Range};
 use super::COMPILED_ZONEINFO_PROVIDER;
 
 use crate::{
+    TimeZoneProviderError,
     common::{
         DstTransitionInfoForYear, LocalTimeRecordResult, TimeZoneTransitionInfo, TransitionKind,
     },
-    epoch_nanoseconds::{seconds_to_nanoseconds, EpochNanoseconds, NS_IN_S},
+    epoch_nanoseconds::{EpochNanoseconds, NS_IN_S, seconds_to_nanoseconds},
     experimental_tzif::{LocalTimeRecord, ZeroTzif},
     provider::{
         CandidateEpochNanoseconds, EpochNanosecondsAndOffset, GapEntryOffsets, ResolvedId,
         TimeZoneProviderResult, TimeZoneResolver, TransitionDirection, UtcOffsetSeconds,
     },
-    TimeZoneProviderError,
 };
 use temporal_utils as utils;
 use zerofrom::ZeroFrom;

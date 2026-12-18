@@ -1,9 +1,9 @@
 use ixdtf::records::{UtcOffsetRecord, UtcOffsetRecordOrZ};
 
 use crate::provider::TimeZoneProvider;
-use crate::{builtins::time_zone::UtcOffset, TimeZone};
+use crate::{TimeZone, builtins::time_zone::UtcOffset};
 
-use super::{parse_ixdtf, ParseVariant, TemporalEncoding};
+use super::{ParseVariant, TemporalEncoding, parse_ixdtf};
 
 #[inline]
 pub(crate) fn parse_allowed_timezone_formats<T: TemporalEncoding>(

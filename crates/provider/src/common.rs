@@ -480,8 +480,8 @@ pub(crate) enum TransitionKind {
 #[cfg(test)]
 mod tests {
     use super::{
-        calculate_transition_seconds_for_year, utils, DstTransitionInfoForYear,
-        LocalTimeRecordResult, PosixTransitionDay, TimeZoneTransitionInfo,
+        DstTransitionInfoForYear, LocalTimeRecordResult, PosixTransitionDay,
+        TimeZoneTransitionInfo, calculate_transition_seconds_for_year, utils,
     };
     use crate::{
         epoch_nanoseconds::EpochNanoseconds,

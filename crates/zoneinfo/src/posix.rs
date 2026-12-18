@@ -7,8 +7,8 @@
 use crate::{
     rule::{LastRules, Rule},
     types::{
-        rule::{DayOfMonth, WeekDay},
         Month, QualifiedTime, Time,
+        rule::{DayOfMonth, WeekDay},
     },
     zone::ZoneEntry,
 };
@@ -45,7 +45,7 @@ impl PosixTimeZone {
         let (standard, saving) = match rules {
             LastRules::Standard { standard, saving } => (standard, saving.as_ref()),
             LastRules::AllYearDst { saving, standard } => {
-                return Self::all_year_dst(entry, saving, standard.as_ref())
+                return Self::all_year_dst(entry, saving, standard.as_ref());
             }
         };
         let offset = entry.std_offset.add(standard.save);

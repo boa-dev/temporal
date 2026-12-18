@@ -7,10 +7,10 @@ use core::ops::RangeInclusive;
 use alloc::{borrow::ToOwned, string::String, vec, vec::Vec};
 
 use crate::{
-    parser::{next_split, ContextParse, LineParseContext, ZoneInfoParseError},
+    parser::{ContextParse, LineParseContext, ZoneInfoParseError, next_split},
     types::{
-        rule::{DayOfMonth, ToYear},
         Month, QualifiedTime, Time,
+        rule::{DayOfMonth, ToYear},
     },
 };
 
@@ -37,7 +37,7 @@ impl LastRules {
             Self::AllYearDst { saving, .. } => {
                 return saving
                     .to_year_to_u16()
-                    .map_or(i32::from(saving.from), i32::from)
+                    .map_or(i32::from(saving.from), i32::from);
             }
         };
         let std_final_year = standard.to_year_to_u16().map(i32::from);
@@ -371,7 +371,7 @@ impl Rule {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::{rule::WeekDay, Sign};
+    use crate::types::{Sign, rule::WeekDay};
 
     const TEST_DATA: [&str; 22] = [
         "Rule	Algeria	1916	only	-	Jun	14	23:00s	1:00	S",

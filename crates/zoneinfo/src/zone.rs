@@ -8,14 +8,14 @@ use hashbrown::HashMap;
 use crate::{
     compiler::{CompiledTransitions, LocalTimeRecord},
     parser::{
-        next_split, remove_comments, ContextParse, LineParseContext, TryFromStr, ZoneInfoParseError,
+        ContextParse, LineParseContext, TryFromStr, ZoneInfoParseError, next_split, remove_comments,
     },
     posix::PosixTimeZone,
     rule::{Rule, Rules},
     transition::{MergeEligibility, Transition, TransitionAccumulator},
     types::{
-        zone::{AbbreviationFormat, RuleIdentifier, UntilDateTime},
         QualifiedTimeKind, Time,
+        zone::{AbbreviationFormat, RuleIdentifier, UntilDateTime},
     },
 };
 
@@ -837,9 +837,9 @@ mod tests {
     use crate::{
         parser::{LineParseContext, TryFromStr},
         types::{
+            Month, QualifiedTime, Sign, Time,
             rule::DayOfMonth,
             zone::{AbbreviationFormat, Date, RuleIdentifier, UntilDateTime},
-            Month, QualifiedTime, Sign, Time,
         },
     };
 

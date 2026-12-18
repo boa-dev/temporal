@@ -64,8 +64,8 @@ use crate::provider::{
     TimeZoneProviderResult, TimeZoneResolver, TransitionDirection, UtcOffsetSeconds,
 };
 use crate::{
-    epoch_nanoseconds::{seconds_to_nanoseconds, EpochNanoseconds, NS_IN_S},
     TimeZoneProviderError,
+    epoch_nanoseconds::{EpochNanoseconds, NS_IN_S, seconds_to_nanoseconds},
 };
 
 #[cfg(target_family = "unix")]
@@ -1031,8 +1031,8 @@ impl<Kind: TzdbResolverBackend> TimeZoneResolver for TzdbResolver<Kind> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::provider::TimeZoneProvider;
     use crate::SINGLETON_IANA_NORMALIZER;
+    use crate::provider::TimeZoneProvider;
     use tzif::data::time::Seconds;
 
     fn get_singleton_identifier(id: &str) -> Option<&'static str> {

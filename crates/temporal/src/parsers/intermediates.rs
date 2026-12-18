@@ -6,12 +6,12 @@
 //! steps (calendar canonicalization, time zone resolution, early time validity)
 //! in the order the specification requires.
 
-use super::{TemporalParser, Utf16, Utf8};
-use crate::iso::IsoTime;
-use crate::provider::TimeZoneProvider;
+use super::{TemporalParser, Utf8, Utf16};
 use crate::TemporalResult;
 use crate::TimeZone;
 use crate::UtcOffset;
+use crate::iso::IsoTime;
+use crate::provider::TimeZoneProvider;
 use icu_calendar::AnyCalendarKind;
 use ixdtf::records::DateRecord;
 
@@ -152,8 +152,8 @@ fn test_parsed_intermediate_invalid_zoned_dates() {
 // changes which error a JS program sees.
 #[test]
 fn test_resolution_order_within_parse() {
-    use crate::error::ErrorMessage;
     use crate::TemporalError;
+    use crate::error::ErrorMessage;
 
     // Per TemporalDecimalFraction, a >9-digit time fraction is a grammar error
     // in ParseISODateTime, so it is rejected while parsing ahead of calendar
@@ -167,8 +167,8 @@ fn test_resolution_order_within_parse() {
 #[test]
 #[cfg(feature = "compiled_data")]
 fn test_zoned_resolution_order_within_parse() {
-    use crate::error::ErrorMessage;
     use crate::TemporalError;
+    use crate::error::ErrorMessage;
 
     // Time zone is resolved before the calendar.
     assert_eq!(

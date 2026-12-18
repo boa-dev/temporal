@@ -1,12 +1,12 @@
 //! The Temporal Now component
 
-use crate::iso::IsoDateTime;
 use crate::TemporalResult;
+use crate::iso::IsoDateTime;
 use crate::{host::HostHooks, provider::TimeZoneProvider};
 
 use super::{
-    calendar::Calendar, time_zone::TimeZone, Instant, PlainDate, PlainDateTime, PlainTime,
-    ZonedDateTime,
+    Instant, PlainDate, PlainDateTime, PlainTime, ZonedDateTime, calendar::Calendar,
+    time_zone::TimeZone,
 };
 
 pub struct Now<H: HostHooks> {
@@ -128,10 +128,10 @@ mod tests {
         use timezone_provider::provider::TimeZoneProvider;
 
         use crate::{
+            TemporalResult, TimeZone,
             host::{HostClock, HostHooks, HostTimeZone},
             now::Now,
             tzdb::FsTzdbProvider,
-            TemporalResult, TimeZone,
         };
         let provider = FsTzdbProvider::default();
 

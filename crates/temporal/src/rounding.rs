@@ -1,8 +1,8 @@
 //! Implementation of increment rounding functionality
 
 use crate::{
-    options::{RoundingMode, UnsignedRoundingMode},
     TemporalResult, TemporalUnwrap,
+    options::{RoundingMode, UnsignedRoundingMode},
 };
 
 use core::{

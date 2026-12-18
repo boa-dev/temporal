@@ -6,22 +6,22 @@ use core::{cmp::Ordering, str::FromStr};
 use tinystr::TinyAsciiStr;
 
 use crate::{
+    Calendar, MonthCode, TemporalError, TemporalResult, TimeZone,
     builtins::calendar::{CalendarFields, YearMonthCalendarFields},
     error::ErrorMessage,
-    iso::{year_month_within_limits, IsoDate, IsoDateTime, IsoTime},
+    iso::{IsoDate, IsoDateTime, IsoTime, year_month_within_limits},
     options::{
         DifferenceOperation, DifferenceSettings, Disambiguation, DisplayCalendar, Overflow,
         ResolvedRoundingOptions, RoundingIncrement, Unit, UnitGroup,
     },
     parsers::{
-        intermediates::ParsedDate, FormattableCalendar, FormattableDate, FormattableYearMonth,
+        FormattableCalendar, FormattableDate, FormattableYearMonth, intermediates::ParsedDate,
     },
     provider::{NeverProvider, TimeZoneProvider},
     unix_time::EpochNanoseconds,
-    Calendar, MonthCode, TemporalError, TemporalResult, TimeZone,
 };
 
-use super::{duration::normalized::InternalDurationRecord, Duration, PlainDate, PlainDateTime};
+use super::{Duration, PlainDate, PlainDateTime, duration::normalized::InternalDurationRecord};
 use writeable::Writeable;
 
 /// A partial PlainYearMonth record
@@ -1148,15 +1148,16 @@ mod tests {
     /// https://g-issues.chromium.org/issues/443275104
     fn test_max_rounding_increment_auto() {
         let ym = PlainYearMonth::try_new_iso(1639, 11, None).unwrap();
-        assert!(ym
-            .until(
+        assert!(
+            ym.until(
                 &ym,
                 DifferenceSettings {
                     smallest_unit: Some(Unit::Auto),
                     ..Default::default()
                 }
             )
-            .is_err());
+            .is_err()
+        );
     }
 
     #[test]

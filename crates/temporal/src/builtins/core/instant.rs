@@ -4,7 +4,8 @@ use alloc::string::String;
 use core::{num::NonZeroU128, str::FromStr};
 
 use crate::{
-    builtins::core::{zoned_date_time::nanoseconds_to_formattable_offset_minutes, Duration},
+    Calendar, TemporalError, TemporalResult, TemporalUnwrap, TimeZone,
+    builtins::core::{Duration, zoned_date_time::nanoseconds_to_formattable_offset_minutes},
     error::ErrorMessage,
     iso::IsoDateTime,
     options::{
@@ -15,7 +16,6 @@ use crate::{
     provider::TimeZoneProvider,
     rounding::IncrementRounder,
     unix_time::EpochNanoseconds,
-    Calendar, TemporalError, TemporalResult, TemporalUnwrap, TimeZone,
 };
 
 use ixdtf::records::UtcOffsetRecordOrZ;
@@ -23,8 +23,8 @@ use num_traits::Euclid;
 use writeable::Writeable;
 
 use super::{
-    duration::normalized::{InternalDurationRecord, TimeDuration},
     DateDuration, ZonedDateTime,
+    duration::normalized::{InternalDurationRecord, TimeDuration},
 };
 
 pub(crate) const NANOSECONDS_PER_SECOND: i64 = 1_000_000_000;
@@ -254,7 +254,7 @@ impl Instant {
             Unit::Nanosecond => Some(increment),
             _ => {
                 return Err(TemporalError::range()
-                    .with_message("Invalid unit provided for Instant::round."))
+                    .with_message("Invalid unit provided for Instant::round."));
             }
         };
 
@@ -487,11 +487,11 @@ mod tests {
     use core::str::FromStr;
 
     use crate::{
+        Duration, NS_MAX_INSTANT, NS_MIN_INSTANT,
         builtins::{core::Instant, duration::duration_sign},
         options::{DifferenceSettings, RoundingMode, Unit},
         partial::PartialDuration,
         unix_time::EpochNanoseconds,
-        Duration, NS_MAX_INSTANT, NS_MIN_INSTANT,
     };
 
     #[test]

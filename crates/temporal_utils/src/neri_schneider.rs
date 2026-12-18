@@ -44,7 +44,7 @@ pub const DAYS_IN_A_400Y_CYCLE: u32 = 146_097;
 const TWO_POWER_THIRTY_NINE: u64 = 549_755_813_888; // 2^39 constant
 const TWO_POWER_THIRTY_TWO: u64 = 4_294_967_296; // 2^32 constant
 const TWO_POWER_SIXTEEN: u32 = 65_536; // 2^16 constant
-                                       // NOTE (nekevss): Shift constant is optimized and safe for supported date range.
+// NOTE (nekevss): Shift constant is optimized and safe for supported date range.
 const SHIFT_CONSTANT: i32 = 3670;
 // NOTE (nekevss): Extended const function, because Temporal
 // needs to support calculating for an arbitrarily

@@ -1,6 +1,7 @@
 //! This module implements `Duration` along with it's methods and components.
 
 use crate::{
+    NS_PER_DAY, Sign, TemporalError, TemporalResult,
     builtins::core::{PlainDateTime, PlainTime},
     error::ErrorMessage,
     iso::{IsoDateTime, IsoTime},
@@ -12,12 +13,12 @@ use crate::{
     parsers::{FormattableDateDuration, FormattableDuration, FormattableTimeDuration, Precision},
     primitive::FiniteF64,
     provider::TimeZoneProvider,
-    temporal_assert, Sign, TemporalError, TemporalResult, NS_PER_DAY,
+    temporal_assert,
 };
 use alloc::string::String;
 use core::{cmp::Ordering, str::FromStr};
 use ixdtf::{
-    encoding::{Utf16, Utf8},
+    encoding::{Utf8, Utf16},
     records::Fraction,
     records::TimeDurationRecord,
 };

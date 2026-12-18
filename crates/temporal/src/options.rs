@@ -3,9 +3,9 @@
 //! Temporal has various instances where user's can define options for how an
 //! operation may be completed.
 
-use crate::parsers::Precision;
 use crate::TemporalUnwrap;
-use crate::{error::ErrorMessage, TemporalError, TemporalResult, MS_PER_DAY, NS_PER_DAY};
+use crate::parsers::Precision;
+use crate::{MS_PER_DAY, NS_PER_DAY, TemporalError, TemporalResult, error::ErrorMessage};
 use core::cmp::Ordering;
 use core::num::NonZeroU128;
 use core::ops::Add;
@@ -892,11 +892,7 @@ impl UnsignedRoundingMode {
                         let diff = r2 - r1;
                         let cardinality = r1.div_euclid(diff).rem_euclid(2);
                         // 15. If cardinality = 0, return r1.
-                        if cardinality == 0 {
-                            r1
-                        } else {
-                            r2
-                        }
+                        if cardinality == 0 { r1 } else { r2 }
                     }
                 }
             }
