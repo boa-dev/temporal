@@ -21,7 +21,7 @@ pub mod ffi {
     use alloc::string::String;
     use core::fmt::Write;
     use diplomat_runtime::{DiplomatOption, DiplomatUnvalidatedUtf8Slice, DiplomatWrite};
-    use diplomat_runtime::{DiplomatUnvalidatedUtf16, DiplomatUnvalidatedUtf8};
+    use diplomat_runtime::{DiplomatUnvalidatedUtf8, DiplomatUnvalidatedUtf16};
     use writeable::Writeable;
 
     use core::str::FromStr;

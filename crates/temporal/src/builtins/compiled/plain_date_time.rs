@@ -1,8 +1,8 @@
 use crate::{
-    builtins::core::{PlainDateTime, ZonedDateTime},
-    builtins::TZ_PROVIDER,
-    options::Disambiguation,
     TemporalResult, TimeZone,
+    builtins::TZ_PROVIDER,
+    builtins::core::{PlainDateTime, ZonedDateTime},
+    options::Disambiguation,
 };
 
 impl PlainDateTime {
@@ -26,7 +26,7 @@ mod tests {
     #[cfg(feature = "tzdb")]
     #[test]
     fn to_zoned_date_time_edge_cases() {
-        use crate::{options::Disambiguation, tzdb::CompiledTzdbProvider, PlainDateTime, TimeZone};
+        use crate::{PlainDateTime, TimeZone, options::Disambiguation, tzdb::CompiledTzdbProvider};
         let provider = &CompiledTzdbProvider::default();
 
         // Test that a non existent PlainDateTime is successfully disambiguated.

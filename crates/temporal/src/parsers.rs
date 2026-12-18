@@ -1,17 +1,17 @@
 //! This module implements Temporal Date/Time parsing functionality.
 
 use crate::{
+    Calendar, Duration, Instant, PlainTime, Sign, TemporalError, TemporalResult, TemporalUnwrap,
+    TimeZone,
     error::ErrorMessage,
     iso::{IsoDate, IsoTime},
     options::{DisplayCalendar, DisplayOffset, DisplayTimeZone},
     parsers::intermediates::{ParsedDate, ParsedDateTime, ParsedZonedDateTime},
     provider::TimeZoneProvider,
-    Calendar, Duration, Instant, PlainTime, Sign, TemporalError, TemporalResult, TemporalUnwrap,
-    TimeZone,
 };
 use alloc::{borrow::Cow, vec::Vec};
 use icu_calendar::AnyCalendarKind;
-pub use ixdtf::encoding::{EncodingType, Utf16, Utf8};
+pub use ixdtf::encoding::{EncodingType, Utf8, Utf16};
 use ixdtf::{
     parsers::{IsoDurationParser, IxdtfParser, TimeZoneParser},
     records::{
@@ -19,7 +19,7 @@ use ixdtf::{
         UtcOffsetRecord, UtcOffsetRecordOrZ,
     },
 };
-use writeable::{impl_display_with_writeable, LengthHint, Writeable};
+use writeable::{LengthHint, Writeable, impl_display_with_writeable};
 
 pub mod intermediates;
 mod time_zone;
@@ -763,10 +763,14 @@ fn parse_ixdtf<T: TemporalEncoding>(
     source: &[T::CodeUnit],
     variant: ParseVariant,
 ) -> TemporalResult<TemporalParseRecord<'_, T>> {
-    fn cast_handler<'a, T: EncodingType>(
+    fn cast_handler<
+        'a,
+        T: EncodingType,
+        F: FnMut(Annotation<'a, T>) -> Option<Annotation<'a, T>>,
+    >(
         _: &mut IxdtfParser<'a, T>,
-        handler: impl FnMut(Annotation<'a, T>) -> Option<Annotation<'a, T>>,
-    ) -> impl FnMut(Annotation<'a, T>) -> Option<Annotation<'a, T>> {
+        handler: F,
+    ) -> F {
         handler
     }
 
@@ -804,12 +808,11 @@ fn parse_ixdtf<T: TemporalEncoding>(
         fraction: Some(fraction),
         ..
     }) = record.time
+        && fraction.to_nanoseconds().is_none()
     {
-        if fraction.to_nanoseconds().is_none() {
-            return Err(
-                TemporalError::range().with_enum(ErrorMessage::FractionalTimeMoreThanNineDigits)
-            );
-        }
+        return Err(
+            TemporalError::range().with_enum(ErrorMessage::FractionalTimeMoreThanNineDigits)
+        );
     }
     if let Some(UtcOffsetRecordOrZ::Offset(UtcOffsetRecord::FullPrecisionOffset(
         FullPrecisionOffset {
@@ -817,12 +820,11 @@ fn parse_ixdtf<T: TemporalEncoding>(
             ..
         },
     ))) = record.offset
+        && fraction.to_nanoseconds().is_none()
     {
-        if fraction.to_nanoseconds().is_none() {
-            return Err(
-                TemporalError::range().with_enum(ErrorMessage::FractionalTimeMoreThanNineDigits)
-            );
-        }
+        return Err(
+            TemporalError::range().with_enum(ErrorMessage::FractionalTimeMoreThanNineDigits)
+        );
     }
 
     // Keep calendar bytes in source encoding; normalize only where consumed.
@@ -836,13 +838,12 @@ fn parse_ixdtf<T: TemporalEncoding>(
     // 4. If goal is TemporalMonthDayString and parseResult does not contain a DateYear Parse Node, then
     //  a. If calendar is not empty, and the ASCII-lowercase of calendar is not "iso8601", throw a RangeError exception.
     //  b. Set yearAbsent to true.
-    if variant == ParseVariant::MonthDay || variant == ParseVariant::YearMonth {
-        if let Some(cal) = calendar {
-            if !T::eq_ascii_ignore_case(cal, b"iso8601") {
-                return Err(TemporalError::range()
-                    .with_message("YearMonth/MonthDay formats only allowed for ISO calendar."));
-            }
-        }
+    if (variant == ParseVariant::MonthDay || variant == ParseVariant::YearMonth)
+        && let Some(cal) = calendar
+        && !T::eq_ascii_ignore_case(cal, b"iso8601")
+    {
+        return Err(TemporalError::range()
+            .with_message("YearMonth/MonthDay formats only allowed for ISO calendar."));
     }
 
     if critical_duplicate_calendar {
@@ -1538,7 +1539,7 @@ mod tests {
 mod utf16_tests {
     //! Proves the generic parse functions are genuinely encoding-generic: UTF-8
     //! and UTF-16 encodings of the same source string parse to identical records.
-    use super::{parse_date_time_record, TemporalEncoding, Utf16, Utf8};
+    use super::{TemporalEncoding, Utf8, Utf16, parse_date_time_record};
     use alloc::vec::Vec;
 
     fn utf16(s: &str) -> Vec<u16> {

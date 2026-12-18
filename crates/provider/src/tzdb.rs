@@ -10,9 +10,9 @@
 
 use alloc::borrow::Cow;
 
-use crate::provider::{NormalizedId, TimeZoneNormalizer, TimeZoneProviderResult};
-use crate::TimeZoneProviderError;
 use crate::SINGLETON_IANA_NORMALIZER;
+use crate::TimeZoneProviderError;
+use crate::provider::{NormalizedId, TimeZoneNormalizer, TimeZoneProviderResult};
 use zerotrie::ZeroAsciiIgnoreCaseTrie;
 use zerovec::{VarZeroVec, ZeroVec};
 

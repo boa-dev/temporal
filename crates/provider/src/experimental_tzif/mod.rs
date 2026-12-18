@@ -10,12 +10,12 @@ pub mod posix;
 pub mod provider;
 
 use zerotrie::ZeroAsciiIgnoreCaseTrie;
-use zerovec::{vecs::Index32, VarZeroVec, ZeroVec};
+use zerovec::{VarZeroVec, ZeroVec, vecs::Index32};
 
 use posix::PosixZone;
 use provider::ZeroCompiledZoneInfo;
 
-use crate::{self as timezone_provider, provider::NormalizerAndResolver, CompiledNormalizer};
+use crate::{self as timezone_provider, CompiledNormalizer, provider::NormalizerAndResolver};
 compiled_zoneinfo_provider!(COMPILED_ZONEINFO_PROVIDER);
 
 /// `ZeroCompiledTzdbProvider` is zero-copy compiled time zone database provider.

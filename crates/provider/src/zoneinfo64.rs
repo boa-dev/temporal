@@ -9,8 +9,8 @@ use crate::provider::{
     TimeZoneResolver, TransitionDirection, UtcOffsetSeconds,
 };
 use crate::{
-    epoch_nanoseconds::{seconds_to_nanoseconds, EpochNanoseconds, NS_IN_S},
     TimeZoneProviderError,
+    epoch_nanoseconds::{EpochNanoseconds, NS_IN_S, seconds_to_nanoseconds},
 };
 use zoneinfo64::UtcOffset;
 
@@ -114,7 +114,7 @@ impl TimeZoneResolver for ZoneInfo64<'_> {
             _ => {
                 return Err(TimeZoneProviderError::Assert(
                     "Found unknown PossibleOffset value",
-                ))
+                ));
             }
         };
         Ok(result)

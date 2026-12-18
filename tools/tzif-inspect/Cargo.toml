@@ -15,3 +15,6 @@ jiff-tzdb.workspace = true
 tzif.workspace = true
 temporal = {workspace = true, features = ["tzdb", "compiled_data"]}
 timezone_provider = {workspace = true, features = ["tzif"]}
+
+[package.metadata.cargo-all-features]
+skip_package = true

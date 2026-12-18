@@ -1,15 +1,16 @@
 //! This module implements `PlainDateTime` any directly related algorithms.
 
 use super::{
-    duration::normalized::InternalDurationRecord, Duration, PartialTime, PlainDate, PlainTime,
-    ZonedDateTime,
+    Duration, PartialTime, PlainDate, PlainTime, ZonedDateTime,
+    duration::normalized::InternalDurationRecord,
 };
 use crate::error::ErrorMessage;
 use crate::parsers::intermediates::ParsedDateTime;
 use crate::{
+    MonthCode, TemporalError, TemporalResult, TimeZone,
     builtins::{
         calendar::CalendarFields,
-        core::{calendar::Calendar, Instant},
+        core::{Instant, calendar::Calendar},
     },
     iso::{IsoDate, IsoDateTime, IsoTime},
     options::{
@@ -20,7 +21,6 @@ use crate::{
     primitive::FiniteF64,
     provider::{NeverProvider, TimeZoneProvider},
     unix_time::EpochNanoseconds,
-    MonthCode, TemporalError, TemporalResult, TimeZone,
 };
 use alloc::string::String;
 use core::{cmp::Ordering, str::FromStr};
@@ -986,14 +986,15 @@ impl FromStr for PlainDateTime {
 
 #[cfg(test)]
 mod tests {
-    use tinystr::{tinystr, TinyAsciiStr};
+    use tinystr::{TinyAsciiStr, tinystr};
 
     use crate::{
+        MonthCode, TemporalResult,
         builtins::{
             calendar::CalendarFields,
             core::{
-                calendar::Calendar, duration::DateDuration, plain_date_time::DateTimeFields,
-                Duration, PartialTime, PlainDateTime,
+                Duration, PartialTime, PlainDateTime, calendar::Calendar, duration::DateDuration,
+                plain_date_time::DateTimeFields,
             },
         },
         iso::{IsoDate, IsoDateTime, IsoTime},
@@ -1002,7 +1003,6 @@ mod tests {
             ToStringRoundingOptions, Unit,
         },
         parsers::Precision,
-        MonthCode, TemporalResult,
     };
 
     fn assert_datetime(

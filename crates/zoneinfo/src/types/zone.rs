@@ -5,9 +5,9 @@ use core::fmt::Write;
 use alloc::{borrow::ToOwned, string::String};
 
 use crate::{
-    parser::{next_split, ContextParse, LineParseContext, TryFromStr, ZoneInfoParseError},
+    parser::{ContextParse, LineParseContext, TryFromStr, ZoneInfoParseError, next_split},
     rule::epoch_days_for_rule_date,
-    types::{rule::DayOfMonth, Month, QualifiedTime, Time},
+    types::{Month, QualifiedTime, Time, rule::DayOfMonth},
 };
 
 /// The value in the `NAME` column of a zone table that identifies the

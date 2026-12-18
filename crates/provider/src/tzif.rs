@@ -64,8 +64,8 @@ use crate::provider::{
     TimeZoneProviderResult, TimeZoneResolver, TransitionDirection, UtcOffsetSeconds,
 };
 use crate::{
-    epoch_nanoseconds::{seconds_to_nanoseconds, EpochNanoseconds, NS_IN_S},
     TimeZoneProviderError,
+    epoch_nanoseconds::{EpochNanoseconds, NS_IN_S, seconds_to_nanoseconds},
 };
 
 #[cfg(target_family = "unix")]
@@ -353,10 +353,10 @@ impl Tzif {
         // Antarctica/Troll is an example of a timezone that has a posix string
         // but no meaningful previous transitions.
         let mut epoch_seconds_for_year_calculation = epoch_seconds;
-        if let Some(last_tzif_transition) = last_tzif_transition {
-            if epoch_seconds < last_tzif_transition {
-                epoch_seconds_for_year_calculation = last_tzif_transition;
-            }
+        if let Some(last_tzif_transition) = last_tzif_transition
+            && epoch_seconds < last_tzif_transition
+        {
+            epoch_seconds_for_year_calculation = last_tzif_transition;
         }
         let year = utils::epoch_time_to_iso_year(epoch_seconds_for_year_calculation.0 * 1000);
 
@@ -1013,8 +1013,8 @@ impl<Kind: TzdbResolverBackend> TimeZoneResolver for TzdbResolver<Kind> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::provider::TimeZoneProvider;
     use crate::SINGLETON_IANA_NORMALIZER;
+    use crate::provider::TimeZoneProvider;
     use tzif::data::time::Seconds;
 
     fn get_singleton_identifier(id: &str) -> Option<&'static str> {

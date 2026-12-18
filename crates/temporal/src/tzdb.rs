@@ -9,7 +9,7 @@ pub use timezone_provider::tzif::FsTzdbProvider;
 #[cfg(test)]
 mod tests {
     use crate::{
-        builtins::calendar::CalendarFields, partial::PartialZonedDateTime, TimeZone, ZonedDateTime,
+        TimeZone, ZonedDateTime, builtins::calendar::CalendarFields, partial::PartialZonedDateTime,
     };
 
     use super::FsTzdbProvider;

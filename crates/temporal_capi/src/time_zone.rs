@@ -1,5 +1,5 @@
-use temporal::provider::TimeZoneId;
 use temporal::UtcOffset;
+use temporal::provider::TimeZoneId;
 use timezone_provider::provider::{NormalizedId, ResolvedId};
 
 #[diplomat::bridge]
