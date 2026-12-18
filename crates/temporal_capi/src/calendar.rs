@@ -3,7 +3,7 @@
 pub mod ffi {
     use crate::error::ffi::TemporalError;
     use alloc::boxed::Box;
-    use diplomat_runtime::DiplomatStr;
+    use diplomat_runtime::DiplomatUnvalidatedUtf8;
     use icu_calendar::preferences::CalendarAlgorithm;
 
     #[diplomat::enum_convert(icu_calendar::AnyCalendarKind, needs_wildcard)]
@@ -28,7 +28,7 @@ pub mod ffi {
     }
 
     impl AnyCalendarKind {
-        pub fn get_for_str(s: &DiplomatStr) -> Option<Self> {
+        pub fn get_for_str(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             let value = icu_locale_core::extensions::unicode::Value::try_from_utf8(s).ok()?;
             let algorithm = CalendarAlgorithm::try_from(&value).ok()?;
             match icu_calendar::AnyCalendarKind::try_from(algorithm) {
@@ -40,7 +40,7 @@ pub mod ffi {
         }
 
         // https://tc39.es/proposal-temporal/#sec-temporal-parsetemporalcalendarstring
-        pub fn parse_temporal_calendar_string(s: &DiplomatStr) -> Option<Self> {
+        pub fn parse_temporal_calendar_string(s: &DiplomatUnvalidatedUtf8) -> Option<Self> {
             use temporal::parsers::{TemporalParser, Utf8};
 
             // Not `parse_calendar`: `Calendar` maps the calendars Temporal does not
@@ -63,7 +63,7 @@ pub mod ffi {
             Box::new(Calendar(temporal::Calendar::new(kind.into())))
         }
 
-        pub fn from_utf8(s: &DiplomatStr) -> Result<Box<Self>, TemporalError> {
+        pub fn from_utf8(s: &DiplomatUnvalidatedUtf8) -> Result<Box<Self>, TemporalError> {
             temporal::Calendar::try_from_utf8(s)
                 .map(|c| Box::new(Calendar(c)))
                 .map_err(Into::into)

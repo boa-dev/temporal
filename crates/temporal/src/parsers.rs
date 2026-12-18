@@ -16,7 +16,7 @@ use ixdtf::{
     parsers::{IsoDurationParser, IxdtfParser, TimeZoneParser},
     records::{
         Annotation, DateRecord, FullPrecisionOffset, TimeRecord, TimeZoneAnnotation,
-        TimeZoneRecord, UtcOffsetRecord, UtcOffsetRecordOrZ,
+        UtcOffsetRecord, UtcOffsetRecordOrZ,
     },
 };
 use writeable::{impl_display_with_writeable, LengthHint, Writeable};
@@ -798,7 +798,19 @@ fn parse_ixdtf<T: TemporalEncoding>(
         ParseVariant::Time => parser.parse_time_with_annotation_handler(handler),
     }?;
 
-    // The ixdtf crate allows arbitrary precision for offsets, but Temporal only allows 9
+    // The ixdtf crate allows arbitrary precision for time and offset fractions,
+    // but Temporal's `TemporalDecimalFraction` grammar only allows 1 to 9 digits.
+    if let Some(TimeRecord {
+        fraction: Some(fraction),
+        ..
+    }) = record.time
+    {
+        if fraction.to_nanoseconds().is_none() {
+            return Err(
+                TemporalError::range().with_enum(ErrorMessage::FractionalTimeMoreThanNineDigits)
+            );
+        }
+    }
     if let Some(UtcOffsetRecordOrZ::Offset(UtcOffsetRecord::FullPrecisionOffset(
         FullPrecisionOffset {
             fraction: Some(fraction),
@@ -845,6 +857,12 @@ fn parse_ixdtf<T: TemporalEncoding>(
         return Err(
             TemporalError::range().with_message("DateTime strings must contain a Date value.")
         );
+    }
+
+    // `AnnotatedTime` uses `DateTimeUTCOffset[~Z]?`, so a `Z` UTC designator is never valid.
+    if variant == ParseVariant::Time && record.offset == Some(UtcOffsetRecordOrZ::Z) {
+        return Err(TemporalError::range()
+            .with_message("UTC designator is not valid for plain date/time parsing."));
     }
 
     // Temporal requires parsed dates to be checked for validity at parse time
@@ -1297,42 +1315,51 @@ impl<'a, T: TemporalEncoding> TemporalParser<'a, T> {
         &self,
         provider: &(impl TimeZoneProvider + ?Sized),
     ) -> TemporalResult<TimeZone> {
-        let invalid = || TemporalError::range().with_message("Invalid TimeZone Identifier");
-        match TimeZoneParser::<T>::new(self.source)
+        let record = TimeZoneParser::<T>::new(self.source)
             .parse_identifier()
-            .map_err(|_| invalid())?
-        {
-            TimeZoneRecord::Name(name) => Ok(TimeZone::IanaIdentifier(
-                provider.get(&T::ascii_identifier(name)?)?,
-            )),
-            TimeZoneRecord::Offset(offset) => Ok(TimeZone::UtcOffset(
-                crate::UtcOffset::from_ixdtf_minute_record(offset),
-            )),
-            _ => Err(invalid()),
-        }
+            .map_err(|_| TemporalError::range().with_message("Invalid TimeZone Identifier"))?;
+        TimeZone::from_time_zone_record::<T>(record, provider)
     }
 
-    /// Resolves a [`TimeZone`] from any Temporal production that may carry one, using
-    /// compiled time zone data.
+    /// Parses a `TemporalTimeZoneString` into a [`TimeZone`], using compiled time zone data.
     ///
-    /// This is the fallback half of `ParseTemporalTimeZoneString`, used after a bare
-    /// identifier parse fails.
+    /// Implements `ParseTemporalTimeZoneString` and `ToTemporalTimeZoneIdentifier`: a
+    /// syntactically valid `TimeZoneIdentifier` is resolved immediately (returning `Err` if
+    /// an IANA name is unknown) without falling back to ISO 8601 date/time productions.
+    ///
+    /// [parse]: https://tc39.es/proposal-temporal/#sec-temporal-parsetemporaltimezonestring
+    /// [ident]: https://tc39.es/proposal-temporal/#sec-temporal-totemporaltimezoneidentifier
     #[cfg(feature = "compiled_data")]
     #[must_use = "parsing returns the resolved time zone"]
-    pub fn parse_time_zone(&self) -> Option<TimeZone> {
+    pub fn parse_time_zone(&self) -> TemporalResult<TimeZone> {
         self.parse_time_zone_with_provider(&*crate::builtins::TZ_PROVIDER)
     }
 
-    /// Resolves a [`TimeZone`] from any Temporal production that may carry one.
+    /// Parses a `TemporalTimeZoneString` into a [`TimeZone`].
     ///
-    /// This is the fallback half of `ParseTemporalTimeZoneString`, used after a bare
-    /// identifier parse fails.
+    /// Implements [`ParseTemporalTimeZoneString`][parse] and
+    /// [`ToTemporalTimeZoneIdentifier`][ident]: a syntactically valid `TimeZoneIdentifier`
+    /// is resolved immediately (returning `Err` if an IANA name is unknown) without falling
+    /// back to ISO 8601 date/time productions.
+    ///
+    /// [parse]: https://tc39.es/proposal-temporal/#sec-temporal-parsetemporaltimezonestring
+    /// [ident]: https://tc39.es/proposal-temporal/#sec-temporal-totemporaltimezoneidentifier
     #[must_use = "parsing returns the resolved time zone"]
     pub fn parse_time_zone_with_provider(
         &self,
         provider: &(impl TimeZoneProvider + ?Sized),
-    ) -> Option<TimeZone> {
+    ) -> TemporalResult<TimeZone> {
+        // ParseTemporalTimeZoneString steps 1-2:
+        // 1. Let parseResult be ParseText(StringToCodePoints(timeZoneString), |TimeZoneIdentifier|).
+        // 2. If parseResult is a Parse Node, return ! ParseTimeZoneIdentifier(timeZoneString).
+        // Resolve immediately on a syntactic match (ToTemporalTimeZoneIdentifier steps 6-8) so
+        // unknown IANA names error instead of falling through to step 3.
+        if let Ok(record) = TimeZoneParser::<T>::new(self.source).parse_identifier() {
+            return TimeZone::from_time_zone_record::<T>(record, provider);
+        }
+        // ParseTemporalTimeZoneString steps 3-8:
         time_zone::parse_allowed_timezone_formats::<T>(self.source, provider)
+            .ok_or_else(|| TemporalError::range().with_message("Not a valid time zone string"))
     }
 
     /// Parses a `TemporalCalendarString`, returning the identifier it names.
@@ -1584,5 +1611,92 @@ mod utf16_tests {
         let wide = utf16(s);
         assert!(parse_date_time_record::<Utf8>(s.as_bytes()).is_err());
         assert!(parse_date_time_record::<Utf16>(&wide).is_err());
+    }
+
+    #[test]
+    fn calendar_parsing_rejects_fractional_seconds_exceeding_nine_digits() {
+        use super::TemporalParser;
+
+        for s in [
+            "1970-01-01T00:00:00.1234567891[u-ca=hebrew]",
+            "1970-01-01T00:00:00.1234567890",
+            "00:00:00.1234567891[u-ca=hebrew]",
+            "1970-01-01T00:00:00,1234567891[u-ca=hebrew]",
+        ] {
+            let wide = utf16(s);
+            assert!(
+                TemporalParser::<Utf8>::from_utf8(s.as_bytes())
+                    .parse_calendar()
+                    .is_err(),
+                "{s}"
+            );
+            assert!(
+                TemporalParser::<Utf16>::from_utf16(&wide)
+                    .parse_calendar()
+                    .is_err(),
+                "{s}"
+            );
+        }
+
+        for s in [
+            "1970-01-01T00:00:00.123456789[u-ca=hebrew]",
+            "00:00:00.123456789[u-ca=hebrew]",
+        ] {
+            let wide = utf16(s);
+            assert_eq!(
+                TemporalParser::<Utf8>::from_utf8(s.as_bytes())
+                    .parse_calendar()
+                    .unwrap()
+                    .identifier(),
+                "hebrew",
+                "{s}"
+            );
+            assert_eq!(
+                TemporalParser::<Utf16>::from_utf16(&wide)
+                    .parse_calendar()
+                    .unwrap()
+                    .identifier(),
+                "hebrew",
+                "{s}"
+            );
+        }
+    }
+
+    #[test]
+    fn annotated_time_rejects_utc_designator_in_calendar_parsing() {
+        use super::TemporalParser;
+
+        for s in ["12:00Z[u-ca=hebrew]", "T12:00Z[u-ca=hebrew]", "T1200Z"] {
+            let wide = utf16(s);
+            assert!(
+                TemporalParser::<Utf8>::from_utf8(s.as_bytes())
+                    .parse_calendar()
+                    .is_err(),
+                "{s}"
+            );
+            assert!(
+                TemporalParser::<Utf16>::from_utf16(&wide)
+                    .parse_calendar()
+                    .is_err(),
+                "{s}"
+            );
+        }
+
+        let valid = "2020-01-01T12:00Z[u-ca=hebrew]";
+        let wide = utf16(valid);
+        assert_eq!(
+            TemporalParser::<Utf8>::from_utf8(valid.as_bytes())
+                .parse_calendar()
+                .unwrap()
+                .identifier(),
+            "hebrew"
+        );
+        assert_eq!(
+            TemporalParser::<Utf16>::from_utf16(&wide)
+                .parse_calendar()
+                .unwrap()
+                .identifier(),
+            "hebrew"
+        );
     }
 }
