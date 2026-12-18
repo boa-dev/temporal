@@ -127,18 +127,12 @@ impl TimeZoneResolver for ZoneInfo64<'_> {
     ) -> TimeZoneProviderResult<UtcOffsetSeconds> {
         let zone = get(self, identifier)?;
 
-        let Ok(mut seconds) = i64::try_from(epoch_nanoseconds / NS_IN_S) else {
+        // Transitions are on whole seconds; floor so that -1 ns falls in second -1, not 0.
+        let Ok(seconds) = i64::try_from(epoch_nanoseconds.div_euclid(NS_IN_S)) else {
             return Err(TimeZoneProviderError::Range(
                 "Epoch nanoseconds out of range",
             ));
         };
-        // The rounding is inexact. Transitions are only at second
-        // boundaries, so the offset at N s is the same as the offset at N.001,
-        // but the offset at -Ns is not the same as the offset at -N.001,
-        // the latter matches -N - 1 s instead.
-        if seconds < 0 && epoch_nanoseconds % NS_IN_S != 0 {
-            seconds -= 1;
-        }
         let offset = zone.for_timestamp(seconds);
 
         Ok(offset.offset.into())
