@@ -216,8 +216,8 @@ mod tests {
     #[cfg(all(feature = "tzdb", feature = "sys-local", feature = "compiled_data"))]
     #[test]
     fn now_datetime_test() {
-        use crate::options::Unit;
         use crate::Temporal;
+        use crate::options::Unit;
         use std::thread;
         use std::time::Duration as StdDuration;
 
