@@ -231,12 +231,12 @@ impl DstTransitionInfoForYear {
         let mut out = [None; 6];
         let mut len = 0usize;
         for t in raw {
-            if let Some(prev) = len.checked_sub(1).and_then(|i| out.get_mut(i)) {
-                if prev.is_some_and(|p: PosixTransition| p.transition_time == t.transition_time) {
-                    *prev = None;
-                    len -= 1;
-                    continue;
-                }
+            if let Some(prev) = len.checked_sub(1).and_then(|i| out.get_mut(i))
+                && prev.is_some_and(|p: PosixTransition| p.transition_time == t.transition_time)
+            {
+                *prev = None;
+                len -= 1;
+                continue;
             }
             if let Some(slot) = out.get_mut(len) {
                 *slot = Some(t);

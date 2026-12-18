@@ -66,12 +66,12 @@ impl ResolvedIsoFields {
                 }
                 let found_ordinal = code.to_month_integer();
 
-                if let Some(ordinal) = ordinal {
-                    if ordinal != found_ordinal {
-                        return Err(
-                            TemporalError::range().with_message("Month does not match monthCode.")
-                        );
-                    }
+                if let Some(ordinal) = ordinal
+                    && ordinal != found_ordinal
+                {
+                    return Err(
+                        TemporalError::range().with_message("Month does not match monthCode.")
+                    );
                 }
                 found_ordinal
             }

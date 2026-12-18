@@ -437,12 +437,12 @@ impl Instant {
     }
 
     /// Returns a [`Writeable`] for formatting the current `Instant` in RFC9557's IXDTF.
-    pub fn to_ixdtf_writeable_with_provider(
-        &self,
+    pub fn to_ixdtf_writeable_with_provider<'a, P: TimeZoneProvider + ?Sized>(
+        &'a self,
         timezone: Option<TimeZone>,
         options: ToStringRoundingOptions,
-        provider: &(impl TimeZoneProvider + ?Sized),
-    ) -> TemporalResult<impl Writeable + '_> {
+        provider: &P,
+    ) -> TemporalResult<impl Writeable + use<'a, P>> {
         let resolved_options = options.resolve()?;
         let round = self.round_instant(ResolvedRoundingOptions::from_to_string_options(
             &resolved_options,
