@@ -3,7 +3,7 @@ name = "temporal_rs"
 keywords = ["date", "time", "calendar", "timezone", "duration"]
 categories = ["date-and-time", "internationalization"]
 description = "Temporal in Rust is an implementation of the TC39 Temporal Builtin Proposal in Rust."
-version = "0.2.7"
+version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
@@ -12,6 +12,20 @@ rust-version.workspace = true
 readme.workspace = true
 exclude.workspace = true
 
-
 [dependencies]
 temporal = { workspace = true, default-features = false }
+
+# Mirrors the feature set of `temporal` so `temporal_rs` remains a drop-in
+# replacement for users still on the old crate name.
+[features]
+default = ["sys-local"]
+log = ["temporal/log"]
+compiled_data = ["temporal/compiled_data"]
+sys = ["temporal/sys"]
+sys-local = ["temporal/sys-local"]
+tzdb = ["temporal/tzdb"]
+std = ["temporal/std"]
+float64_representable_durations = ["temporal/float64_representable_durations"]
+
+[package.metadata.docs.rs]
+all-features = true
