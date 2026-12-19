@@ -4,19 +4,19 @@
 //! produces them. This module remains only as a compatibility shim.
 
 #[deprecated(
-    since = "0.3.0",
+    since = "1.0.0",
     note = "Use `parsers::intermediates::ParsedDate` instead"
 )]
 pub type ParsedDate = crate::parsers::intermediates::ParsedDate;
 
 #[deprecated(
-    since = "0.3.0",
+    since = "1.0.0",
     note = "Use `parsers::intermediates::ParsedDateTime` instead"
 )]
 pub type ParsedDateTime = crate::parsers::intermediates::ParsedDateTime;
 
 #[deprecated(
-    since = "0.3.0",
+    since = "1.0.0",
     note = "Use `parsers::intermediates::ParsedZonedDateTime` instead"
 )]
 pub type ParsedZonedDateTime = crate::parsers::intermediates::ParsedZonedDateTime;

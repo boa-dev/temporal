@@ -9,7 +9,7 @@ members = [
 
 [workspace.package]
 edition = "2024"
-version = "0.3.0"
+version = "1.0.0"
 rust-version = "1.95.0"
 authors = ["boa-dev"]
 license = "MIT OR Apache-2.0"
@@ -27,10 +27,10 @@ exclude = [
 
 [workspace.dependencies]
 # Self
-temporal = { version = "0.3.0", path = "./crates/temporal", default-features = false }
-timezone_provider = { version = "0.3.0", path = "./crates/provider", default-features = false }
+temporal = { version = "1.0.0", path = "./crates/temporal", default-features = false }
+timezone_provider = { version = "1.0.0", path = "./crates/provider", default-features = false }
 zoneinfo_rs = { version = "0.2.0", path = "./crates/zoneinfo", default-features = false }
-temporal_utils = { version = "0.3.0", path = "./crates/temporal_utils" }
+temporal_utils = { version = "1.0.0", path = "./crates/temporal_utils" }
 
 # Dependencies
 rustc-hash = "2.1.0"

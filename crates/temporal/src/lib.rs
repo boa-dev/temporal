@@ -319,7 +319,7 @@ pub mod partial {
     };
 }
 
-#[deprecated(since = "0.3.0", note = "Use `parsers::intermediates` instead")]
+#[deprecated(since = "1.0.0", note = "Use `parsers::intermediates` instead")]
 pub mod parsed_intermediates;
 
 // TODO: Potentially bikeshed how `EpochNanoseconds` should be exported.
