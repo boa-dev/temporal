@@ -154,7 +154,7 @@ checksum = "ace50bade8e6234aa140d9a2f552bbee1db4d353f69b8217bc503490fc1a9f26"
 
 [[package]]
 name = "bakeddata"
-version = "0.2.7"
+version = "0.3.0"
 dependencies = [
  "databake",
  "prettyplease",
@@ -387,7 +387,7 @@ dependencies = [
 
 [[package]]
 name = "depcheck"
-version = "0.2.7"
+version = "0.3.0"
 
 [[package]]
 name = "diplomat"
@@ -403,7 +403,7 @@ dependencies = [
 
 [[package]]
 name = "diplomat-gen"
-version = "0.2.7"
+version = "0.3.0"
 dependencies = [
  "diplomat-tool",
 ]
@@ -1029,7 +1029,7 @@ dependencies = [
 
 [[package]]
 name = "temporal"
-version = "0.2.7"
+version = "0.3.0"
 dependencies = [
  "calendrical_calculations",
  "core_maths",
@@ -1052,7 +1052,7 @@ dependencies = [
 
 [[package]]
 name = "temporal_capi"
-version = "0.2.7"
+version = "0.3.0"
 dependencies = [
  "diplomat",
  "diplomat-runtime",
@@ -1067,18 +1067,18 @@ dependencies = [
 
 [[package]]
 name = "temporal_rs"
-version = "0.2.7"
+version = "0.3.0"
 dependencies = [
  "temporal",
 ]
 
 [[package]]
 name = "temporal_utils"
-version = "0.2.7"
+version = "0.3.0"
 
 [[package]]
 name = "timezone_provider"
-version = "0.2.7"
+version = "0.3.0"
 dependencies = [
  "combine",
  "databake",
@@ -1171,7 +1171,7 @@ dependencies = [
 
 [[package]]
 name = "tzif-inspect"
-version = "0.2.7"
+version = "0.3.0"
 dependencies = [
  "jiff-tzdb",
  "temporal",
@@ -1551,7 +1551,7 @@ checksum = "b8848ee67ecc8aedbaf3e4122217aff892639231befc6a1b58d29fff4c2cabaa"
 
 [[package]]
 name = "zoneinfo-test-gen"
-version = "0.2.7"
+version = "0.3.0"
 dependencies = [
  "clap",
  "serde",
