@@ -59,12 +59,14 @@ fn test_compiled_vs_icu4x_normalizer_parity() {
     for TimeZoneAndCanonicalAndNormalized { normalized, .. } in IanaParserExtended::new().iter_all()
     {
         if matches!(normalized, "Canada/East-Saskatchewan" | "US/Pacific-New") {
-            // Present in CLDR, removed from tzdb.
+            // Present in CLDR, removed from tzdb; both normalizers reject them.
             assert!(
                 CompiledNormalizer
                     .normalized(normalized.as_bytes())
                     .is_err()
             );
+            assert!(icu4x.normalized(normalized.as_bytes()).is_err());
+            assert!(icu4x.canonicalized(normalized.as_bytes()).is_err());
             continue;
         }
 
