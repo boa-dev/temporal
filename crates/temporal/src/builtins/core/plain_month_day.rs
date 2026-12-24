@@ -335,20 +335,14 @@ impl PlainMonthDay {
             None => return Err(TemporalError::r#type().with_message("Year must be provided")),
         };
 
-        // Fallback logic: prefer year, else era/era_year
-        let mut fields = CalendarFields::new()
-            .with_month_code(self.month_code())
-            .with_day(self.day());
-
-        if let Some(year) = year_partial.year {
-            fields.year = Some(year);
-        } else if let (Some(era), Some(era_year)) = (year_partial.era, year_partial.era_year) {
-            fields.era = Some(era);
-            fields.era_year = Some(era_year);
-        } else {
-            return Err(TemporalError::r#type()
-                .with_message("PartialDate must contain a year or era/era_year fields"));
-        }
+        let fields = CalendarFields {
+            year: year_partial.year,
+            era: year_partial.era,
+            era_year: year_partial.era_year,
+            ..CalendarFields::new()
+                .with_month_code(self.month_code())
+                .with_day(self.day())
+        };
 
         // 8. Let isoDate be ? CalendarDateFromFields(calendar, mergedFields, constrain).
         self.calendar.date_from_fields(fields, Overflow::Constrain)
@@ -413,7 +407,7 @@ impl FromStr for PlainMonthDay {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Calendar;
+    use crate::{Calendar, error::ErrorKind};
     use tinystr::tinystr;
 
     #[test]
@@ -515,6 +509,81 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn test_to_plain_date_era_year_inconsistent_with_year() {
+        let month_day = PlainMonthDay::from_utf8(b"1972-03-01[u-ca=gregory]").unwrap();
+
+        let fields = CalendarFields::new()
+            .with_year(2021)
+            .with_era(Some(tinystr!(19, "ce")))
+            .with_era_year(Some(2020));
+        let err = month_day.to_plain_date(Some(fields)).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::Range);
+    }
+
+    #[test]
+    fn test_to_plain_date_unknown_era_with_year() {
+        let month_day = PlainMonthDay::from_utf8(b"1972-03-01[u-ca=gregory]").unwrap();
+
+        let fields = CalendarFields::new()
+            .with_year(2020)
+            .with_era(Some(tinystr!(19, "xx")))
+            .with_era_year(Some(2020));
+        let err = month_day.to_plain_date(Some(fields)).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::Range);
+    }
+
+    #[test]
+    fn test_to_plain_date_era_without_era_year() {
+        let month_day = PlainMonthDay::from_utf8(b"1972-03-01[u-ca=gregory]").unwrap();
+
+        let fields = CalendarFields::new()
+            .with_year(2020)
+            .with_era(Some(tinystr!(19, "ce")));
+        let err = month_day.to_plain_date(Some(fields)).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::Type);
+    }
+
+    #[test]
+    fn test_to_plain_date_era_year_without_era() {
+        let month_day = PlainMonthDay::from_utf8(b"1972-03-01[u-ca=gregory]").unwrap();
+
+        let fields = CalendarFields::new()
+            .with_year(2020)
+            .with_era_year(Some(2020));
+        let err = month_day.to_plain_date(Some(fields)).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::Type);
+    }
+
+    #[test]
+    fn test_to_plain_date_era_year_consistent_with_year() {
+        let month_day = PlainMonthDay::from_utf8(b"1972-03-01[u-ca=gregory]").unwrap();
+
+        let fields = CalendarFields::new()
+            .with_year(2020)
+            .with_era(Some(tinystr!(19, "ce")))
+            .with_era_year(Some(2020));
+        let plain_date = month_day.to_plain_date(Some(fields)).unwrap();
+        assert_eq!(plain_date.iso_year(), 2020);
+        assert_eq!(plain_date.iso_month(), 3);
+        assert_eq!(plain_date.iso_day(), 1);
+    }
+
+    #[test]
+    fn test_to_plain_date_era_year_past_end_of_era() {
+        let month_day = PlainMonthDay::from_utf8(b"1972-03-01[u-ca=japanese]").unwrap();
+
+        let fields = CalendarFields::new()
+            .with_year(2020)
+            .with_era(Some(tinystr!(19, "heisei")))
+            .with_era_year(Some(32));
+        let plain_date = month_day.to_plain_date(Some(fields)).unwrap();
+        assert_eq!(plain_date.iso_year(), 2020);
+        assert_eq!(plain_date.iso_month(), 3);
+        assert_eq!(plain_date.iso_day(), 1);
+    }
+
     #[test]
     fn test_valid_strings() {
         const TESTS: &[&str] = &[
