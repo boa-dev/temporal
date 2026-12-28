@@ -49,6 +49,10 @@ name = "zoned_date_time"
 harness = false
 required-features = ["compiled_data"]
 
+[[bench]]
+name = "calendar"
+harness = false
+
 [features]
 default = ["sys-local"]
 log = ["dep:log"]
