@@ -287,7 +287,7 @@ impl Calendar {
         options.missing_fields_strategy = Some(MissingFieldsStrategy::Reject);
 
         let calendar_date = Date::try_from_fields(fields, options, self.0.clone())?;
-        let iso = IsoDate::from_icu4x(calendar_date);
+        let iso = IsoDate::from_icu4x(&calendar_date);
         PlainDate::new_with_overflow(iso.year, iso.month, iso.day, self.clone(), overflow)
     }
 
@@ -349,8 +349,12 @@ impl Calendar {
                     let date_max = Date::try_from_fields(fields_max, options, self.0.clone())?;
 
                     // If *both* are an error, then no date in this year maps to the ISO year range.
-                    if IsoDate::from_icu4x(date_min).check_within_limits().is_err()
-                        && IsoDate::from_icu4x(date_max).check_within_limits().is_err()
+                    if IsoDate::from_icu4x(&date_min)
+                        .check_within_limits()
+                        .is_err()
+                        && IsoDate::from_icu4x(&date_max)
+                            .check_within_limits()
+                            .is_err()
                     {
                         return Err(TemporalError::range().with_enum(ErrorMessage::DateOutOfRange));
                     }
@@ -402,7 +406,7 @@ impl Calendar {
             calendar_date = Date::try_from_fields(fields2, options, self.0.clone())?;
         }
 
-        let iso = IsoDate::from_icu4x(calendar_date);
+        let iso = IsoDate::from_icu4x(&calendar_date);
         PlainMonthDay::new_with_overflow(iso.month, iso.day, self.clone(), overflow, Some(iso.year))
     }
 
@@ -438,7 +442,7 @@ impl Calendar {
         }
         options.missing_fields_strategy = Some(MissingFieldsStrategy::Ecma);
         let calendar_date = Date::try_from_fields(fields, options, self.0.clone())?;
-        let iso = IsoDate::from_icu4x(calendar_date);
+        let iso = IsoDate::from_icu4x(&calendar_date);
         PlainYearMonth::new_with_overflow(
             iso.year,
             iso.month,
@@ -481,7 +485,7 @@ impl Calendar {
         let calendar_date = date.to_icu4x(self.0.clone());
         let added = calendar_date.try_added_with_options(duration, options)?;
 
-        let iso = IsoDate::from_icu4x(added);
+        let iso = IsoDate::from_icu4x(&added);
         PlainDate::new_with_overflow(iso.year, iso.month, iso.day, self.clone(), overflow)
     }
 

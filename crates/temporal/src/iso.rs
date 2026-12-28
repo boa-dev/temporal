@@ -521,8 +521,9 @@ impl IsoDate {
             .to_calendar(calendar)
     }
 
-    /// Creates `[[ISOYear]]`, `[[isoMonth]]`, `[[isoDay]]` fields from `ICU4X`'s `Date<Iso>` struct.
-    pub(crate) fn from_icu4x<A: AsCalendar>(date: IcuDate<A>) -> Self {
+    /// Creates `[[ISOYear]]`, `[[isoMonth]]`, `[[isoDay]]` fields from `ICU4X`'s `Date` struct.
+    #[inline]
+    pub(crate) fn from_icu4x<A: AsCalendar>(date: &IcuDate<A>) -> Self {
         let date = date.to_calendar(Gregorian);
         Self::new_unchecked(
             date.year().extended_year(),
