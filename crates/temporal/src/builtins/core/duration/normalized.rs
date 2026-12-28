@@ -600,11 +600,19 @@ impl InternalDurationRecord {
                 )?
                 .round(RoundingMode::Trunc);
 
-                // f. Let r1 be weeks.
-                let r1 = weeks;
-                // g. Let r2 be weeks + increment × sign.
-                let r2 = weeks
-                    + i128::from(options.increment.get()) * i128::from(sign.as_sign_multiplier());
+                let increment_x_sign =
+                    i128::from(options.increment.get()) * i128::from(sign.as_sign_multiplier());
+                // Deviation from current spec text (ComputeNudgeWindow steps 3.f-g): honor
+                // `additional_shift` for weeks as well as years/months (matching SpiderMonkey
+                // and Ladybird) to fix https://github.com/tc39/proposal-temporal/issues/3336.
+                // This branch is only reached when the initial window failed containment,
+                // where ignoring `additional_shift` unconditionally trips the subsequent assert.
+                let r1 = if !additional_shift {
+                    weeks
+                } else {
+                    weeks + increment_x_sign
+                };
+                let r2 = r1 + increment_x_sign;
                 // h. Let startDateDuration be ? AdjustDateDurationRecord(duration.[[Date]], 0, r1).
                 // i. Let endDateDuration be ? AdjustDateDurationRecord(duration.[[Date]], 0, r2).
                 (
@@ -633,11 +641,19 @@ impl InternalDurationRecord {
                     options.increment.as_extended_increment(),
                 )?
                 .round(RoundingMode::Trunc);
-                // c. Let r1 be days.
-                let r1 = days;
-                // d. Let r2 be days + increment × sign.
-                let r2 = days
-                    + i128::from(options.increment.get()) * i128::from(sign.as_sign_multiplier());
+                let increment_x_sign =
+                    i128::from(options.increment.get()) * i128::from(sign.as_sign_multiplier());
+                // Deviation from current spec text (ComputeNudgeWindow steps 4.c-d): honor
+                // `additional_shift` for days as well as years/months (matching SpiderMonkey
+                // and Ladybird) to fix https://github.com/tc39/proposal-temporal/issues/3336.
+                // This branch is only reached when the initial window failed containment,
+                // where ignoring `additional_shift` unconditionally trips the subsequent assert.
+                let r1 = if !additional_shift {
+                    days
+                } else {
+                    days + increment_x_sign
+                };
+                let r2 = r1 + increment_x_sign;
                 // e. Let startDuration be ? CreateNormalizedDurationRecord(duration.[[Years]], duration.[[Months]], duration.[[Weeks]], r1, ZeroTimeDuration()).
                 // f. Let endDuration be ? CreateNormalizedDurationRecord(duration.[[Years]], duration.[[Months]], duration.[[Weeks]], r2, ZeroTimeDuration()).
                 (
