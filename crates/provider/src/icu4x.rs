@@ -30,10 +30,18 @@ impl From<IanaParserExtendedBorrowed<'static>> for Icu4xNormalizer<IanaParser> {
     }
 }
 
+/// CLDR's `bcp47/timezone.json` retains these deprecated aliases under Unicode's
+/// stability policy even though IANA TZDB removed them (`2017c` and `2020b`).
+/// ECMA-402 forbids available named time zone identifiers that are not Zone or
+/// Link names in the IANA Time Zone Database.
+fn is_removed_tzdb_alias(normalized: &str) -> bool {
+    matches!(normalized, "Canada/East-Saskatchewan" | "US/Pacific-New")
+}
+
 impl<I: AsRef<IanaParser>> StrTimeZoneNormalizer for Icu4xNormalizer<I> {
     fn normalized(&self, ident: &[u8]) -> TimeZoneProviderResult<Cow<'_, str>> {
         let parsed = self.0.as_borrowed().parse_from_utf8(ident);
-        if parsed.time_zone == TimeZone::UNKNOWN {
+        if parsed.time_zone == TimeZone::UNKNOWN || is_removed_tzdb_alias(parsed.normalized) {
             return Err(TimeZoneProviderError::Range("Unknown time zone identifier"));
         }
         Ok(Cow::Borrowed(parsed.normalized))
@@ -41,7 +49,7 @@ impl<I: AsRef<IanaParser>> StrTimeZoneNormalizer for Icu4xNormalizer<I> {
 
     fn canonicalized(&self, normalized: &[u8]) -> TimeZoneProviderResult<Cow<'_, str>> {
         let parsed = self.0.as_borrowed().parse_from_utf8(normalized);
-        if parsed.time_zone == TimeZone::UNKNOWN {
+        if parsed.time_zone == TimeZone::UNKNOWN || is_removed_tzdb_alias(parsed.normalized) {
             return Err(TimeZoneProviderError::Range("Unknown time zone identifier"));
         }
         // Per ECMA-402, "UTC" is the primary identifier for UTC, whereas CLDR uses
@@ -114,6 +122,22 @@ mod tests {
         assert!(norm.normalized(b"Mars/Olympus_Mons").is_err());
         assert!(norm.normalized(b"Etc/Unknown").is_err());
         assert!(norm.canonicalized(b"Etc/Unknown").is_err());
+
+        for removed in [
+            "Canada/East-Saskatchewan",
+            "canada/east-saskatchewan",
+            "US/Pacific-New",
+            "us/pacific-new",
+        ] {
+            assert!(
+                norm.normalized(removed.as_bytes()).is_err(),
+                "{removed} should be rejected by normalized"
+            );
+            assert!(
+                norm.canonicalized(removed.as_bytes()).is_err(),
+                "{removed} should be rejected by canonicalized"
+            );
+        }
     }
 
     #[cfg(feature = "zoneinfo64")]
