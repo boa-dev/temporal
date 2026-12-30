@@ -651,3 +651,228 @@ fn test_exact_multiple_of_larger_unit_plaindate() {
         assert_eq!(res.days(), 0, "P31D weeks..months {mode:?}");
     }
 }
+
+// Regression test for https://issues.chromium.org/issues/599825284
+#[test]
+#[cfg(feature = "compiled_data")]
+fn test_nudge_window_dst_gap_negative_day() {
+    use crate::options::{DifferenceSettings, RelativeTo, RoundingMode};
+    use crate::{TimeZone, ZonedDateTime};
+    use alloc::string::ToString;
+
+    // Europe/London 1986-03-30 DST gap (01:00 -> 02:00), negative direction.
+    let london = TimeZone::try_from_str("Europe/London").unwrap();
+    let b_ms: i128 = 512_528_400_000;
+    let b = ZonedDateTime::try_new_iso(b_ms * 1_000_000, london).unwrap();
+    let a = ZonedDateTime::try_new_iso((b_ms + 86_400_000 - 1) * 1_000_000, london).unwrap();
+    assert_eq!(b.to_string(), "1986-03-30T02:00:00+01:00[Europe/London]");
+    assert_eq!(
+        a.to_string(),
+        "1986-03-31T01:59:59.999+01:00[Europe/London]"
+    );
+
+    let d = a
+        .until(
+            &b,
+            DifferenceSettings {
+                largest_unit: Some(Unit::Day),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(d.to_string(), "-PT23H59M59.999S");
+
+    let rel_a = Some(RelativeTo::ZonedDateTime(a.clone()));
+    assert_eq!(
+        d.total(Unit::Day, rel_a.clone()).unwrap().0,
+        -1.0416666550925926
+    );
+    assert_eq!(
+        a.until(
+            &b,
+            DifferenceSettings {
+                largest_unit: Some(Unit::Day),
+                smallest_unit: Some(Unit::Day),
+                rounding_mode: Some(RoundingMode::Trunc),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .to_string(),
+        "-P1D"
+    );
+    assert_eq!(
+        a.until(
+            &b,
+            DifferenceSettings {
+                largest_unit: Some(Unit::Day),
+                smallest_unit: Some(Unit::Day),
+                rounding_mode: Some(RoundingMode::Floor),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .to_string(),
+        "-P2D"
+    );
+    assert_eq!(
+        d.round(
+            RoundingOptions {
+                smallest_unit: Some(Unit::Day),
+                rounding_mode: Some(RoundingMode::Trunc),
+                ..Default::default()
+            },
+            rel_a,
+        )
+        .unwrap()
+        .to_string(),
+        "-P1D"
+    );
+
+    // Multi-day span (100 days - 1 ms after `b`).
+    let a_100 =
+        ZonedDateTime::try_new_iso((b_ms + 100 * 86_400_000 - 1) * 1_000_000, london).unwrap();
+    let d_100 = a_100
+        .until(
+            &b,
+            DifferenceSettings {
+                largest_unit: Some(Unit::Day),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(d_100.to_string(), "-P99DT23H59M59.999S");
+    assert_eq!(
+        d_100
+            .total(Unit::Day, Some(RelativeTo::ZonedDateTime(a_100.clone())))
+            .unwrap()
+            .0,
+        -(100.0 + 3599.999 / 86400.0)
+    );
+    assert_eq!(
+        a_100
+            .until(
+                &b,
+                DifferenceSettings {
+                    largest_unit: Some(Unit::Day),
+                    smallest_unit: Some(Unit::Day),
+                    rounding_mode: Some(RoundingMode::Trunc),
+                    increment: Some(RoundingIncrement::try_new(5).unwrap()),
+                },
+            )
+            .unwrap()
+            .to_string(),
+        "-P100D"
+    );
+}
+
+// Regression tests for https://github.com/tc39/proposal-temporal/issues/3336
+#[test]
+#[cfg(feature = "compiled_data")]
+fn test_nudge_window_dst_repeated_and_skipped_hour() {
+    use crate::ZonedDateTime;
+    use crate::options::{DifferenceSettings, Disambiguation, OffsetDisambiguation, RelativeTo};
+    use alloc::string::ToString;
+
+    let cases = [
+        // 1. Repeated hour, forward, day.
+        (
+            b"2024-11-02T01:30:00-04:00[America/New_York]".as_slice(),
+            "PT24H30M",
+            Unit::Day,
+            1.02,
+            "P1D",
+        ),
+        // 2. Skipped hour, negative, day.
+        (
+            b"2024-03-11T02:30:00-04:00[America/New_York]".as_slice(),
+            "-PT23H20M",
+            Unit::Day,
+            -(1.0 + 20.0 / 1440.0),
+            "-P1D",
+        ),
+        // 3. Repeated hour at week boundary, forward, week.
+        (
+            b"2024-10-27T01:30:00-04:00[America/New_York]".as_slice(),
+            "PT168H30M",
+            Unit::Week,
+            1.0 + 0.5 / 169.0,
+            "P1W",
+        ),
+    ];
+
+    for (origin_str, dur_str, unit, expected_total, expected_rounded) in cases {
+        let origin = ZonedDateTime::from_utf8(
+            origin_str,
+            Disambiguation::Compatible,
+            OffsetDisambiguation::Reject,
+        )
+        .unwrap();
+        let d = Duration::from_str(dur_str).unwrap();
+        let rel = Some(RelativeTo::ZonedDateTime(origin.clone()));
+
+        assert_eq!(d.total(unit, rel.clone()).unwrap().0, expected_total);
+        assert_eq!(
+            d.round(
+                RoundingOptions {
+                    smallest_unit: Some(unit),
+                    ..Default::default()
+                },
+                rel,
+            )
+            .unwrap()
+            .to_string(),
+            expected_rounded
+        );
+        let end = origin.add(&d, None).unwrap();
+        assert_eq!(
+            origin
+                .until(
+                    &end,
+                    DifferenceSettings {
+                        largest_unit: Some(unit),
+                        smallest_unit: Some(unit),
+                        ..Default::default()
+                    },
+                )
+                .unwrap()
+                .to_string(),
+            expected_rounded
+        );
+    }
+}
+
+// Regression test for https://github.com/tc39/proposal-temporal/issues/3310 (-PT25H case)
+#[test]
+#[cfg(feature = "compiled_data")]
+fn test_nudge_window_skipped_24h_day() {
+    use crate::ZonedDateTime;
+    use crate::options::{Disambiguation, OffsetDisambiguation, RelativeTo};
+    use alloc::string::ToString;
+
+    let origin = ZonedDateTime::from_utf8(
+        b"2012-01-01T12:00:00+14:00[Pacific/Apia]",
+        Disambiguation::Compatible,
+        OffsetDisambiguation::Reject,
+    )
+    .unwrap();
+    let d = Duration::from_str("-PT25H").unwrap();
+    assert_eq!(
+        d.total(Unit::Day, Some(RelativeTo::ZonedDateTime(origin.clone())))
+            .unwrap()
+            .0,
+        -(2.0 + 1.0 / 24.0)
+    );
+    assert_eq!(
+        d.round(
+            RoundingOptions {
+                smallest_unit: Some(Unit::Day),
+                ..Default::default()
+            },
+            Some(RelativeTo::ZonedDateTime(origin)),
+        )
+        .unwrap()
+        .to_string(),
+        "-P2D"
+    );
+}
