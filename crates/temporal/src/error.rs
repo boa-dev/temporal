@@ -187,6 +187,7 @@ pub(crate) enum ErrorMessage {
     NumberNotFinite,
     NumberNotIntegral,
     NumberNotPositive,
+    NumberNotNonNegative,
     NumberOutOfRange,
     FractionalDigitsPrecisionInvalid,
 
@@ -237,6 +238,7 @@ impl ErrorMessage {
             Self::NumberNotFinite => "number value is not a finite value.",
             Self::NumberNotIntegral => "value must be integral.",
             Self::NumberNotPositive => "integer must be positive.",
+            Self::NumberNotNonNegative => "integer must be non-negative.",
             Self::NumberOutOfRange => "number exceeded a valid range.",
             Self::FractionalDigitsPrecisionInvalid => "Invalid fractionalDigits precision value",
             Self::SmallestUnitIsRequired => "smallestUnit is required",
