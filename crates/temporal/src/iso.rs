@@ -41,7 +41,7 @@ use crate::{
     unix_time::EpochNanoseconds,
     utils,
 };
-use icu_calendar::{Calendar as IcuCalendar, Date as IcuDate, Iso};
+use icu_calendar::{AsCalendar, Date as IcuDate, Gregorian};
 use num_traits::{Euclid, cast::FromPrimitive};
 
 /// `IsoDateTime` is the record of the `IsoDate` and `IsoTime` internal slots.
@@ -506,20 +506,29 @@ impl IsoDate {
 }
 
 impl IsoDate {
-    /// Creates `[[ISOYear]]`, `[[isoMonth]]`, `[[isoDay]]` fields from `ICU4X`'s `Date<Iso>` struct.
-    pub(crate) fn to_icu4x_iso(self) -> IcuDate<Iso> {
-        IcuDate::from_rata_die(self.to_rd(), Iso)
+    /// Creates `ICU4X`'s `Date` struct from `[[ISOYear]]`, `[[isoMonth]]`, `[[isoDay]]` fields.
+    pub(crate) fn to_icu4x<A: AsCalendar>(self, calendar: A) -> IcuDate<A> {
+        IcuDate::try_new_gregorian(self.year, self.month, self.day)
+            .unwrap_or_else(|_| {
+                let mut fields = icu_calendar::types::DateFields::default();
+                fields.extended_year = Some(self.year);
+                fields.ordinal_month = Some(self.month);
+                fields.day = Some(self.day);
+                IcuDate::try_from_fields(fields, Default::default(), Gregorian).unwrap_or_else(
+                    |_| IcuDate::from_rata_die(icu_calendar::types::RataDie::new(0), Gregorian),
+                )
+            })
+            .to_calendar(calendar)
     }
 
-    pub(crate) fn to_rd(self) -> icu_calendar::types::RataDie {
-        calendrical_calculations::gregorian::fixed_from_gregorian(self.year, self.month, self.day)
-    }
-
-    pub(crate) fn from_icu4x(date: <Iso as IcuCalendar>::DateInner) -> Self {
+    /// Creates `[[ISOYear]]`, `[[isoMonth]]`, `[[isoDay]]` fields from `ICU4X`'s `Date` struct.
+    #[inline]
+    pub(crate) fn from_icu4x<A: AsCalendar>(date: &IcuDate<A>) -> Self {
+        let date = date.to_calendar(Gregorian);
         Self::new_unchecked(
-            Iso.extended_year(&date),
-            Iso.month(&date).ordinal,
-            Iso.day_of_month(&date).0,
+            date.year().extended_year(),
+            date.month().ordinal,
+            date.day_of_month().0,
         )
     }
 }
@@ -1062,16 +1071,16 @@ impl From<IsoDateTime> for timezone_provider::provider::IsoDateTime {
 
 #[cfg(test)]
 mod tests {
-    use super::{IsoDate, iso_date_to_epoch_days};
+    use super::{Gregorian, IsoDate, iso_date_to_epoch_days};
 
     const MAX_DAYS_BASE: i64 = 100_000_000;
 
     #[test]
     fn icu4x_max_conversion_test() {
         // Test that the max ISO date does not panic on conversion
-        let _ = IsoDate::new_unchecked(275_760, 9, 13).to_icu4x_iso();
+        let _ = IsoDate::new_unchecked(275_760, 9, 13).to_icu4x(Gregorian);
         // Test that the min ISO date does not panic on conversion
-        let _ = IsoDate::new_unchecked(-271_821, 4, 20).to_icu4x_iso();
+        let _ = IsoDate::new_unchecked(-271_821, 4, 20).to_icu4x(Gregorian);
     }
 
     #[test]

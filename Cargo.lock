@@ -1031,7 +1031,6 @@ dependencies = [
 name = "temporal"
 version = "1.0.0"
 dependencies = [
- "calendrical_calculations",
  "core_maths",
  "criterion",
  "iana-time-zone",
